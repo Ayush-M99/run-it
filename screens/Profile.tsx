@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth';
 import { userColorHex } from '../lib/colors';
 import { useTheme } from '../lib/ui';
 import { Surface, BebasNumber, SecondaryButton } from '../lib/ui/components';
+import { isPreview, PREVIEW_PROFILE_STATS, PREVIEW_RECENT_RUNS } from '../lib/preview';
 
 type Stats = {
   displayName: string;
@@ -18,12 +19,13 @@ type RunRow = { id: string; started_at: string; distance_m: number };
 
 export default function Profile() {
   const { session, signOut } = useAuth();
+  const preview = isPreview(session);
   const { palette, radii } = useTheme();
-  const [stats, setStats] = useState<Stats | null>(null);
-  const [recent, setRecent] = useState<RunRow[]>([]);
+  const [stats, setStats] = useState<Stats | null>(preview ? PREVIEW_PROFILE_STATS : null);
+  const [recent, setRecent] = useState<RunRow[]>(preview ? PREVIEW_RECENT_RUNS : []);
 
   useEffect(() => {
-    if (!session) return;
+    if (!session || preview) return;
     const today = new Date().toISOString().slice(0, 10);
     (async () => {
       const uid = session.user.id;
@@ -52,7 +54,7 @@ export default function Profile() {
       });
       setRecent((recentRuns.data ?? []) as RunRow[]);
     })();
-  }, [session]);
+  }, [session, preview]);
 
   if (!session) return null;
 

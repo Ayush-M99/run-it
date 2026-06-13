@@ -1,18 +1,8 @@
-import { useEffect, useState } from 'react';
-import {
-  Platform,
-  StyleSheet,
-  View,
-  Text,
-  TouchableOpacity,
-  ActivityIndicator,
-} from 'react-native';
+import { Platform, StyleSheet, View, ActivityIndicator } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import Mapbox from '@rnmapbox/maps';
-import Constants from 'expo-constants';
 
 import { AuthProvider, useAuth } from './lib/auth';
 import { ThemeProvider, useAppFonts, palette as P } from './lib/ui';
@@ -22,10 +12,6 @@ import Run from './screens/Run';
 import Leaderboard from './screens/Leaderboard';
 import Profile from './screens/Profile';
 import RunSummary from './screens/RunSummary';
-
-const MAPBOX_TOKEN =
-  process.env.EXPO_PUBLIC_MAPBOX_PUBLIC_TOKEN ??
-  (Constants.expoConfig?.extra?.mapboxPublicToken as string | undefined);
 
 type RootStack = {
   Tabs: undefined;
@@ -46,9 +32,13 @@ const Stack = createNativeStackNavigator<RootStack>();
 const Tab = createBottomTabNavigator<Tabs>();
 
 const navTheme = {
+  ...DefaultTheme,
   dark: false,
-  fonts: undefined as any,
+  // React Navigation v7 reads theme.fonts.{regular,medium,bold,heavy} — keep its
+  // defaults so headers/tabs don't crash; our screens set BebasNeue/Inter directly.
+  fonts: DefaultTheme.fonts,
   colors: {
+    ...DefaultTheme.colors,
     background: P.parchment,
     card: P.ink,
     text: P.cream,
@@ -108,10 +98,9 @@ function Gate() {
 
   if (!session) return <SignIn />;
 
-  if (Platform.OS === 'web' && session.access_token === 'preview-token') {
-    return <WebPreviewShell />;
-  }
-
+  // Web and native share one navigation tree. Preview sessions read mock data
+  // inside each screen (see lib/preview.ts), so every screen is reachable and
+  // populated regardless of platform or whether a backend is connected.
   return (
     <NavigationContainer theme={navTheme}>
       <Stack.Navigator
@@ -141,67 +130,24 @@ function LeaderboardScreen({ route }: any) {
   return <Leaderboard regionId={route.params.regionId} regionName={route.params.regionName} />;
 }
 
-function WebPreviewShell() {
-  const [tab, setTab] = useState<'map' | 'run' | 'profile'>('map');
-
+// On web, present the app inside a centred phone-width frame so the demo reads as
+// a mobile product rather than a stretched full-bleed page. No-op on device.
+function AppFrame({ children }: { children: React.ReactNode }) {
+  if (Platform.OS !== 'web') return <>{children}</>;
   return (
-    <View style={styles.previewRoot}>
-      <View style={styles.previewNav}>
-        <Text style={styles.previewBrand}>RUN-IT</Text>
-        <View style={styles.previewTabs}>
-          <PreviewTab label="Map" active={tab === 'map'} onPress={() => setTab('map')} />
-          <PreviewTab label="Run" active={tab === 'run'} onPress={() => setTab('run')} />
-          <PreviewTab
-            label="Profile"
-            active={tab === 'profile'}
-            onPress={() => setTab('profile')}
-          />
-        </View>
-      </View>
-
-      <View style={styles.previewBody}>
-        {tab === 'map' && <MapHome onRegionTap={() => setTab('map')} />}
-        {tab === 'run' && <Run navigation={{ navigate: () => setTab('map') }} />}
-        {tab === 'profile' && <Profile />}
-      </View>
+    <View style={styles.webPage}>
+      <View style={styles.webFrame}>{children}</View>
     </View>
   );
 }
 
-function PreviewTab({
-  label,
-  active,
-  onPress,
-}: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <TouchableOpacity
-      style={[styles.previewTab, active && styles.previewTabActive]}
-      onPress={onPress}
-    >
-      <Text style={[styles.previewTabText, active && styles.previewTabTextActive]}>{label}</Text>
-    </TouchableOpacity>
-  );
-}
-
 export default function App() {
-  useEffect(() => {
-    if (!MAPBOX_TOKEN || MAPBOX_TOKEN.startsWith('PASTE_')) {
-      console.warn(
-        'Mapbox token missing. Set EXPO_PUBLIC_MAPBOX_PUBLIC_TOKEN in .env or app.json -> extra.mapboxPublicToken.',
-      );
-      return;
-    }
-    Mapbox.setAccessToken(MAPBOX_TOKEN);
-  }, []);
-
   return (
     <ThemeProvider>
       <AuthProvider>
-        <Gate />
+        <AppFrame>
+          <Gate />
+        </AppFrame>
         <StatusBar style="light" />
       </AuthProvider>
     </ThemeProvider>
@@ -210,28 +156,19 @@ export default function App() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  previewRoot: { flex: 1, backgroundColor: P.parchment },
-  previewNav: {
-    height: 72,
-    backgroundColor: P.ink,
-    flexDirection: 'row',
+  webPage: {
+    flex: 1,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 22,
-    borderBottomWidth: 2,
-    borderBottomColor: P.yellow,
+    backgroundColor: P.landEdge,
   },
-  previewBrand: { color: P.yellow, fontFamily: 'BebasNeue', fontSize: 30, letterSpacing: 4 },
-  previewTabs: { flexDirection: 'row', gap: 10 },
-  previewTab: {
-    borderWidth: 1,
-    borderColor: P.landEdge,
-    borderRadius: 8,
-    paddingHorizontal: 18,
-    paddingVertical: 9,
+  webFrame: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 460,
+    backgroundColor: P.parchment,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: P.parchmentMid,
+    overflow: 'hidden',
   },
-  previewTabActive: { backgroundColor: P.yellow, borderColor: P.yellow },
-  previewTabText: { color: P.cream, fontFamily: 'Inter-Bold', fontSize: 12 },
-  previewTabTextActive: { color: P.ink },
-  previewBody: { flex: 1, minHeight: 0 },
 });

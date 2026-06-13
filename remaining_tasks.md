@@ -1,28 +1,38 @@
 # Run-It — Remaining Tasks
 
-Status as of 2026-04-28. TypeScript clean. Backend fully connected (verified below).
+Status as of 2026-06-13. TypeScript + lint + format clean; 9 unit + 1 integration test pass. Backend fully connected (verified below). Map stack migrated to **MapLibre + OpenFreeMap (keyless)**; both the no-login browser preview and the real signed-in path verified end-to-end in Chrome.
+
+**This session (June 13):**
+
+- Replaced Mapbox (`@rnmapbox/maps`) with **MapLibre + OpenFreeMap** — no API key anywhere. New `<TerritoryMap>` (native `TerritoryMap.tsx` + web `TerritoryMap.web.tsx` via `maplibre-gl`), `lib/ui/mapStyle.ts`.
+- Unified web + native navigation (removed the bespoke `WebPreviewShell`); added a centred phone-frame on web.
+- `lib/preview.ts` mock-data layer → the "Preview app UI" tour is fully clickable with no empty/dead screens.
+- Web GPS (`navigator.geolocation`) for real web sessions + a "Simulate run" for the preview tour; `RunSummary` now uses the keyless animated SVG route (Mapbox snapshot removed).
+- Fixed ChallengeCard "claimed" logic + resolved owner display names (the `current_region_leaders` RPC returns no name).
+- Re-seeded so today/yesterday have data; stripped all Mapbox token plumbing from `app.json` / `eas.json` / `.env` / `doctor`.
 
 ---
 
 ## Backend / Database Integration Status
 
-| Check                                       | Result                                              |
-| ------------------------------------------- | --------------------------------------------------- |
-| Supabase reachable                          | ✅                                                  |
-| `regions_as_geojson()`                      | ✅ 22 rows                                          |
-| `current_region_leaders()`                  | ✅ (applied to DB — was missing from live instance) |
-| `snapshot_daily_winners()`                  | ✅                                                  |
-| `process_run()`                             | ✅                                                  |
-| `insert_region()`                           | ✅ (service role only)                              |
-| TABLE regions                               | ✅ 22 rows                                          |
-| TABLE runs                                  | ✅ 80 rows                                          |
-| TABLE run_points                            | ✅ 6400 rows                                        |
-| TABLE region_scores                         | ✅ 150 rows                                         |
-| TABLE daily_region_winners                  | ✅ 20 rows                                          |
-| TABLE profiles                              | ✅ 8 rows                                           |
-| JOIN region_scores + profiles (Leaderboard) | ✅ (FK added — was missing)                         |
-| JOIN daily_region_winners (Map)             | ✅                                                  |
-| Realtime channel (region_scores)            | ✅ (wired in Leaderboard + MapHome)                 |
+| Check                                       | Result                                             |
+| ------------------------------------------- | -------------------------------------------------- |
+| Supabase reachable                          | ✅ (doctor: all 6 checks pass)                     |
+| `regions_as_geojson()`                      | ✅ 22 rows                                         |
+| `current_region_leaders()`                  | ✅ 16 leaders today                                |
+| `snapshot_daily_winners()`                  | ✅ 15 winners yesterday                            |
+| `process_run()`                             | ✅                                                 |
+| `insert_region()`                           | ✅ (service role only)                             |
+| TABLE regions                               | ✅ 22 rows                                         |
+| TABLE runs                                  | ✅ 160 rows                                        |
+| TABLE run_points                            | ✅ 12 800 rows                                     |
+| TABLE region_scores                         | ✅ 241 rows                                        |
+| TABLE daily_region_winners                  | ✅ 35 rows                                         |
+| TABLE profiles                              | ✅ 13 rows                                         |
+| JOIN region_scores + profiles (Leaderboard) | ✅ verified (real leaderboard rendered in browser) |
+| JOIN daily_region_winners (Map)             | ✅                                                 |
+| Realtime channel (region_scores)            | ✅ (wired in Leaderboard + MapHome)                |
+| Auth sign-up → session → map (web)          | ✅ verified end-to-end in Chrome                   |
 
 **Two integration bugs fixed during this audit:**
 
@@ -35,22 +45,13 @@ Status as of 2026-04-28. TypeScript clean. Backend fully connected (verified bel
 
 ## Must-Do Before First Real Device Run
 
-### 1. Mapbox token (blocking — app won't show map without it)
+### 1. ~~Mapbox token~~ — DONE / not needed ✅
 
-- Go to https://account.mapbox.com
-- Create a **public token** (default scopes) → paste into `.env` as `EXPO_PUBLIC_MAPBOX_PUBLIC_TOKEN`
-- Also paste into `app.json → extra.mapboxPublicToken`
-- Create a **secret token** with `DOWNLOADS:READ` scope → paste into `.env` as `MAPBOX_DOWNLOADS_TOKEN` (needed for EAS native build)
+Maps are now MapLibre + OpenFreeMap (keyless). There is no map token to create or set, and nothing secret in the repo. The map works in the browser and on device with zero accounts.
 
-### 2. EAS dev build (blocking — new native deps require recompile)
+### 2. EAS dev build (only blocker for a physical device)
 
-The following packages added in this session have native code that requires a new dev client build:
-
-- `react-native-reanimated` v4
-- `react-native-svg`
-- `react-native-view-shot`
-- `expo-font`
-- `expo-sharing`
+Native deps (`@maplibre/maplibre-react-native`, `react-native-reanimated`, `react-native-svg`, `react-native-view-shot`, `expo-font`, `expo-location`) aren't in Expo Go, so a dev client build is required. **No EAS secret / download token step** — the map is keyless.
 
 ```bash
 eas build --profile development --platform android
@@ -58,15 +59,11 @@ eas build --profile development --platform android
 npx expo start --dev-client
 ```
 
-Metro hot-reload won't pick up native deps — a full rebuild is required.
+Metro hot-reload won't pick up native deps — a full rebuild is required. (Not needed just to demo: `npm run web` runs the whole UI in a browser.)
 
-### 3. Custom Mapbox parchment style (high impact — currently using outdoors-v12 fallback)
+### 3. ~~Custom Mapbox parchment style~~ — superseded ✅
 
-- Open Mapbox Studio → duplicate "Outdoors" style
-- Recolor: land = `#E8E0D0`, water = `#A8D8EA`, roads = `#C8BEA8` (thin), hide POI icons, use low-contrast brown labels
-- Publish → copy the style URL (`mapbox://styles/youruser/yourstyleid`)
-- Paste into `app.json → extra.mapboxParchmentStyleUrl`
-- App reads this at runtime in MapHome and Run screens
+The OpenFreeMap `liberty` style is the basemap (set in `lib/ui/mapStyle.ts`). To restyle, swap that one URL for any MapLibre style or a self-hosted OpenFreeMap endpoint — see README → "Self-hosting the basemap".
 
 ---
 
@@ -100,12 +97,7 @@ All three test files written and passing (9 tests):
 
 ### 8. On-map PlayerToken overlays
 
-Deferred from M3. Would show the leading player's token at each region centroid on the MapHome map. Skipped because:
-
-- Requires computing pixel coordinates from lat/lng via `MapView.getPointInView` (async, re-runs on camera move)
-- OR using a Mapbox `SymbolLayer` with a dynamically generated colored circle sprite
-
-Recommended approach when ready: `SymbolLayer` with a `FillExtrusionLayer`-style runtime sprite. Don't use absolute-positioned `View` overlays over Mapbox — they don't track camera movement.
+Deferred. Would show the leading player's token at each region centroid on the MapHome map. Recommended approach: a MapLibre `SymbolLayer` (native) / a `symbol` layer or HTML `Marker`s (web) driven by a centroid FeatureCollection. Don't use absolute-positioned `View` overlays over the map — they don't track camera movement.
 
 ### 9. Supabase generated types
 
@@ -131,13 +123,13 @@ Eliminates `any` casts in Leaderboard, Profile, MapHome data fetches.
 
 `lib/location.ts` saves the active-run marker to AsyncStorage. On cold-start, `Run.tsx` calls `recoverActiveRun()` and resumes the timer. However, the map polyline is lost (buffer is read but the live hook starts fresh). Consider saving the point buffer too and rehydrating `useLiveRun` state on recovery.
 
-### 13. Doctor script — `--skip-mapbox` flag ✅
+### 13. Doctor script ✅
 
-`scripts/doctor.ts` — `--skip-mapbox` flag downgrades Mapbox token checks from FAIL to WARN, so CI (which has no Mapbox tokens) can pass. Doctor exits 0 with a warning note.
+`scripts/doctor.ts` — checks Supabase env + reachability + `regions_as_geojson` + `current_region_leaders`. No Mapbox/token checks (maps are keyless), so it passes in CI with no extra config.
 
-### 14. Share card — snapshot fallback ✅
+### 14. Share card — keyless route render ✅
 
-`screens/RunSummary.tsx` — when `snapshotManager.takeSnap` fails (no token, no network), the map container now shows the animated SVG route on a parchment background instead of a spinning ActivityIndicator. Route animation triggers regardless of snapshot success via `.finally()`.
+`screens/RunSummary.tsx` — the share/summary card draws the run as an animated SVG `Polyline` on a parchment card (no map snapshot, no token). Share uses `expo-sharing` on device and a PNG download on web (`view-shot` capture).
 
 ### 15. Region-entered toast bounding-box pre-filter ✅
 
@@ -166,7 +158,9 @@ Eliminates `any` casts in Leaderboard, Profile, MapHome data fetches.
 | Fonts: Bebas Neue + Inter                                                                                                                          | ✅     |
 | MapHome — parchment theme, Today/Yesterday toggle, ChallengeCard popup                                                                             | ✅     |
 | Run — parchment HUD, per-user polyline color, region-entered toast                                                                                 | ✅     |
-| RunSummary — Mapbox snapshot, animated SVG route draw, count-up, coin pop-in, share card                                                           | ✅     |
+| RunSummary — keyless animated SVG route draw, count-up, coin pop-in, share card                                                                    | ✅     |
+| Map stack — MapLibre + OpenFreeMap (keyless), `<TerritoryMap>` native + web                                                                        | ✅     |
+| Web browser preview — fully clickable mock tour + real signed-in path                                                                              | ✅     |
 | Leaderboard — ScoreboardRow, CountdownBadge, realtime flash                                                                                        | ✅     |
 | Profile — parchment chrome, Bebas stats                                                                                                            | ✅     |
 | SignIn — parchment background, Bebas wordmark                                                                                                      | ✅     |

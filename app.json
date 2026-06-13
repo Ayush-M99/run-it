@@ -26,7 +26,7 @@
       "package": "com.runit.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0b1a2b"
+        "backgroundColor": "#1A1A2E"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false
@@ -43,14 +43,12 @@
           "isAndroidForegroundServiceEnabled": true
         }
       ],
-      "@rnmapbox/maps",
+      "@maplibre/maplibre-react-native",
       "expo-font"
     ],
     "extra": {
       "supabaseUrl": "PASTE_SUPABASE_URL_HERE",
-      "supabaseAnonKey": "PASTE_SUPABASE_ANON_KEY_HERE",
-      "mapboxPublicToken": "PASTE_MAPBOX_PUBLIC_TOKEN_HERE",
-      "mapboxParchmentStyleUrl": "mapbox://styles/mapbox/outdoors-v12"
+      "supabaseAnonKey": "PASTE_SUPABASE_ANON_KEY_HERE"
     }
   }
 }

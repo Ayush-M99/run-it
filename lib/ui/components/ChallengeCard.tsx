@@ -1,6 +1,11 @@
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Pressable } from 'react-native';
-import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
+import Animated, {
+  runOnJS,
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+} from 'react-native-reanimated';
 import { useTheme } from '../ThemeProvider';
 import PlayerToken from './PlayerToken';
 
@@ -27,16 +32,29 @@ export default function ChallengeCard({
 }: ChallengeCardProps) {
   const { palette, radii, shadows } = useTheme();
   const translateY = useSharedValue(300);
+  const [rendered, setRendered] = useState(false);
+  const unmount = useCallback(() => setRendered(false), []);
 
   useEffect(() => {
-    translateY.value = withSpring(visible ? 0 : 300, { damping: 20, stiffness: 200 });
-  }, [visible, translateY]);
+    if (visible) setRendered(true);
+  }, [visible]);
+
+  useEffect(() => {
+    translateY.value = withSpring(
+      visible ? 0 : 300,
+      { damping: 20, stiffness: 200 },
+      (finished) => {
+        'worklet';
+        if (finished && !visible) runOnJS(unmount)();
+      },
+    );
+  }, [visible, translateY, unmount]);
 
   const animStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: translateY.value }],
   }));
 
-  if (!visible && translateY.value >= 299) return null;
+  if (!rendered) return null;
 
   return (
     <>
@@ -64,11 +82,11 @@ export default function ChallengeCard({
           </View>
         </View>
 
-        {ownerName && (
+        {ownerUserId && (
           <View
             style={[styles.statRow, { backgroundColor: palette.landFill, borderRadius: radii.md }]}
           >
-            <StatChip label="Leader" value={ownerName} color={palette.parchmentInk} />
+            <StatChip label="Leader" value={ownerName ?? 'Runner'} color={palette.parchmentInk} />
             {points != null && (
               <StatChip label="Points" value={String(points)} color={palette.blue} />
             )}
@@ -82,7 +100,7 @@ export default function ChallengeCard({
           </View>
         )}
 
-        {!ownerName && (
+        {!ownerUserId && (
           <Text style={[styles.unclaimed, { color: palette.parchmentMid }]}>
             No one has claimed this territory yet. Be the first!
           </Text>
@@ -92,11 +110,19 @@ export default function ChallengeCard({
           style={[styles.primaryBtn, { backgroundColor: palette.yellow, borderRadius: radii.md }]}
           onPress={onOpenLeaderboard}
           activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel={`Open ${regionName} leaderboard`}
         >
           <Text style={[styles.primaryBtnText, { color: palette.ink }]}>Open leaderboard</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.dismissBtn} onPress={onDismiss}>
+        <TouchableOpacity
+          style={styles.dismissBtn}
+          onPress={onDismiss}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss"
+        >
           <Text style={[styles.dismissText, { color: palette.parchmentMid }]}>Dismiss</Text>
         </TouchableOpacity>
       </Animated.View>

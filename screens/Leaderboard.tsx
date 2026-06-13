@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { useTheme } from '../lib/ui';
 import { Surface, ScoreboardRow, CountdownBadge } from '../lib/ui/components';
+import { isPreview, previewLeaderboard } from '../lib/preview';
 
 type Row = {
   user_id: string;
@@ -20,9 +21,10 @@ export default function Leaderboard({
   regionName: string;
 }) {
   const { session } = useAuth();
+  const preview = isPreview(session);
   const { palette } = useTheme();
-  const [rows, setRows] = useState<Row[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [rows, setRows] = useState<Row[]>(preview ? previewLeaderboard(regionId) : []);
+  const [loading, setLoading] = useState(!preview);
   const flashedRef = useRef<string | null>(null);
   const [flashId, setFlashId] = useState<string | null>(null);
   const today = new Date().toISOString().slice(0, 10);
@@ -64,6 +66,7 @@ export default function Leaderboard({
   );
 
   useEffect(() => {
+    if (preview) return; // mock rows seeded into state
     load();
     const channel = supabase
       .channel(`region_scores:${regionId}:${today}`)
@@ -81,7 +84,7 @@ export default function Leaderboard({
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [load, regionId, today]);
+  }, [load, regionId, today, preview]);
 
   return (
     <View style={[styles.root, { backgroundColor: palette.parchment }]}>

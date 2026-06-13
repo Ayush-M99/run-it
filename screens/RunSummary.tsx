@@ -1,24 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  View,
-  Text,
-  Image,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  ActivityIndicator,
-} from 'react-native';
-import Mapbox from '@rnmapbox/maps';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform } from 'react-native';
 import { Svg, Polyline } from 'react-native-svg';
 import ViewShot from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import Animated, {
   useSharedValue,
   withTiming,
+  withDelay,
   Easing,
   useAnimatedProps,
 } from 'react-native-reanimated';
-import Constants from 'expo-constants';
 import { useTheme } from '../lib/ui';
 import {
   BebasNumber,
@@ -45,12 +36,9 @@ interface RunSummaryProps {
 }
 
 const AnimatedPolyline = Animated.createAnimatedComponent(Polyline);
-const PARCHMENT_STYLE =
-  (Constants.expoConfig?.extra?.mapboxParchmentStyleUrl as string | undefined) ??
-  'mapbox://styles/mapbox/outdoors-v12';
 
-const SNAP_W = 340;
-const SNAP_H = 220;
+const MAP_W = 340;
+const MAP_H = 220;
 
 function coordsToPoints(coords: Coord[], w: number, h: number): string {
   if (coords.length < 2) return '';
@@ -72,7 +60,7 @@ function coordsToPoints(coords: Coord[], w: number, h: number): string {
     .join(' ');
 }
 
-function approximatePolylineLength(pointsStr: string): number {
+function polylineLength(pointsStr: string): number {
   const pts = pointsStr.split(' ').map((p) => p.split(',').map(Number));
   let len = 0;
   for (let i = 1; i < pts.length; i++) {
@@ -87,51 +75,21 @@ export default function RunSummary({ route, navigation }: RunSummaryProps) {
   const { distanceM, durationMs, points, pointCount, coords } = route.params;
   const { palette, radii } = useTheme();
 
-  const [snapshot, setSnapshot] = useState<string | null>(null);
-  const [snapshotFailed, setSnapshotFailed] = useState(false);
   const [sharing, setSharing] = useState(false);
-
   const shareRef = useRef<ViewShot>(null);
+
   const progress = useSharedValue(0);
-  const [svgPoints] = useState(() => coordsToPoints(coords, SNAP_W, SNAP_H));
-  const totalLength = approximatePolylineLength(svgPoints);
+  const [svgPoints] = useState(() => coordsToPoints(coords, MAP_W, MAP_H));
+  const [shareSvgPoints] = useState(() => coordsToPoints(coords, 288, 170));
+  const totalLength = polylineLength(svgPoints);
 
-  // take Mapbox snapshot
+  // animate the route drawing in on mount — no map snapshot needed
   useEffect(() => {
-    if (coords.length < 2) return;
-    const lngs = coords.map((c) => c[0]);
-    const lats = coords.map((c) => c[1]);
-    const minLng = Math.min(...lngs),
-      maxLng = Math.max(...lngs);
-    const minLat = Math.min(...lats),
-      maxLat = Math.max(...lats);
-    const centerLng = (minLng + maxLng) / 2;
-    const centerLat = (minLat + maxLat) / 2;
-
-    const spanLng = (maxLng - minLng) * 1.5 || 0.01;
-    const spanLat = (maxLat - minLat) * 1.5 || 0.01;
-    const zoom = Math.min(14, Math.log2(360 / Math.max(spanLng, spanLat)));
-
-    Mapbox.snapshotManager
-      .takeSnap({
-        centerCoordinate: [centerLng, centerLat],
-        zoomLevel: zoom,
-        width: SNAP_W,
-        height: SNAP_H,
-        styleURL: PARCHMENT_STYLE,
-        writeToDisk: true,
-        withLogo: false,
-      })
-      .then((uri) => setSnapshot(uri))
-      .catch(() => setSnapshotFailed(true))
-      .finally(() => {
-        // animate route draw whether or not the map snapshot succeeded
-        progress.value = withTiming(totalLength, {
-          duration: 1800,
-          easing: Easing.out(Easing.cubic),
-        });
-      });
-  }, [coords, progress, totalLength]);
+    progress.value = withDelay(
+      250,
+      withTiming(totalLength, { duration: 1800, easing: Easing.out(Easing.cubic) }),
+    );
+  }, [progress, totalLength]);
 
   const animatedProps = useAnimatedProps(() => ({
     strokeDashoffset: totalLength - progress.value,
@@ -142,9 +100,16 @@ export default function RunSummary({ route, navigation }: RunSummaryProps) {
     setSharing(true);
     try {
       const uri = await (shareRef.current as any).capture();
-      await Sharing.shareAsync(uri, { mimeType: 'image/png' });
+      if (Platform.OS === 'web') {
+        const a = document.createElement('a');
+        a.href = uri;
+        a.download = 'run-it-card.png';
+        a.click();
+      } else if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(uri, { mimeType: 'image/png' });
+      }
     } catch {
-      // share failed silently
+      // share/capture failed — leave the screen untouched
     } finally {
       setSharing(false);
     }
@@ -156,8 +121,13 @@ export default function RunSummary({ route, navigation }: RunSummaryProps) {
   return (
     <View style={[styles.root, { backgroundColor: palette.parchment }]}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {/* close */}
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.closeBtn}>
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          style={styles.closeBtn}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel="Close run summary"
+        >
           <Text style={[styles.closeText, { color: palette.parchmentMid, fontFamily: 'Inter' }]}>
             ✕
           </Text>
@@ -168,50 +138,26 @@ export default function RunSummary({ route, navigation }: RunSummaryProps) {
           RUN COMPLETE
         </Text>
 
-        {/* map + route */}
+        {/* route card — animated draw on parchment */}
         <Surface tilt={-1} style={{ marginBottom: 20 }}>
-          <View style={styles.mapContainer}>
-            {snapshot ? (
-              <>
-                <Image source={{ uri: snapshot }} style={styles.mapImage} resizeMode="cover" />
-                <Svg
-                  width={SNAP_W}
-                  height={SNAP_H}
-                  style={StyleSheet.absoluteFillObject}
-                  viewBox={`0 0 ${SNAP_W} ${SNAP_H}`}
-                >
-                  <AnimatedPolyline
-                    points={svgPoints}
-                    fill="none"
-                    stroke={palette.blue}
-                    strokeWidth={3.5}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeDasharray={totalLength}
-                    animatedProps={animatedProps}
-                  />
-                </Svg>
-              </>
-            ) : snapshotFailed && svgPoints ? (
-              // Fallback: animated SVG route on parchment when Mapbox snap unavailable
-              <View style={[styles.mapPlaceholder, { backgroundColor: palette.landFill }]}>
-                <Svg width={SNAP_W} height={SNAP_H} viewBox={`0 0 ${SNAP_W} ${SNAP_H}`}>
-                  <AnimatedPolyline
-                    points={svgPoints}
-                    fill="none"
-                    stroke={palette.blue}
-                    strokeWidth={3.5}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeDasharray={totalLength}
-                    animatedProps={animatedProps}
-                  />
-                </Svg>
-              </View>
+          <View style={[styles.mapContainer, { backgroundColor: palette.landFill }]}>
+            {svgPoints ? (
+              <Svg width={MAP_W} height={MAP_H} viewBox={`0 0 ${MAP_W} ${MAP_H}`}>
+                <AnimatedPolyline
+                  points={svgPoints}
+                  fill="none"
+                  stroke={palette.blue}
+                  strokeWidth={3.5}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeDasharray={totalLength}
+                  animatedProps={animatedProps}
+                />
+              </Svg>
             ) : (
-              <View style={[styles.mapPlaceholder, { backgroundColor: palette.landFill }]}>
-                <ActivityIndicator color={palette.blue} />
-              </View>
+              <Text style={[styles.noRoute, { color: palette.parchmentMid }]}>
+                Route too short to draw.
+              </Text>
             )}
           </View>
         </Surface>
@@ -235,7 +181,6 @@ export default function RunSummary({ route, navigation }: RunSummaryProps) {
           <CoinRow points={points} animate style={{ marginTop: 8 }} />
         </View>
 
-        {/* gps info */}
         <Text style={[styles.gpsNote, { color: palette.parchmentMid }]}>
           {pointCount} GPS points recorded
         </Text>
@@ -248,23 +193,30 @@ export default function RunSummary({ route, navigation }: RunSummaryProps) {
             loading={sharing}
             style={{ flex: 1 }}
           />
-          <SecondaryButton
-            label="View map"
-            onPress={() => navigation.navigate('Map')}
-            style={{ flex: 1 }}
-          />
+          <SecondaryButton label="Done" onPress={() => navigation.goBack()} style={{ flex: 1 }} />
         </View>
       </ScrollView>
 
-      {/* off-screen share card — absolute to root, outside ScrollView so view-shot captures it */}
+      {/* off-screen share card — outside ScrollView so view-shot captures it */}
       <ViewShot ref={shareRef} style={styles.shareCard} options={{ format: 'png', quality: 1 }}>
         <View style={[styles.shareInner, { backgroundColor: palette.cream }]}>
           <Text style={[styles.shareWordmark, { color: palette.ink, fontFamily: 'BebasNeue' }]}>
             RUN-IT
           </Text>
-          {snapshot && (
-            <Image source={{ uri: snapshot }} style={styles.shareMap} resizeMode="cover" />
-          )}
+          <View style={[styles.shareMap, { backgroundColor: palette.landFill }]}>
+            {shareSvgPoints ? (
+              <Svg width={288} height={170} viewBox="0 0 288 170">
+                <Polyline
+                  points={shareSvgPoints}
+                  fill="none"
+                  stroke={palette.blue}
+                  strokeWidth={4}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
+            ) : null}
+          </View>
           <Text style={[styles.shareDistance, { color: palette.ink, fontFamily: 'BebasNeue' }]}>
             {distKm} KM · {durationStr} · {points} PTS
           </Text>
@@ -312,9 +264,15 @@ const styles = StyleSheet.create({
   closeText: { fontSize: 20 },
   kicker: { fontSize: 11, fontFamily: 'Inter', textTransform: 'uppercase', letterSpacing: 1.5 },
   hero: { fontSize: 48, letterSpacing: 2, marginBottom: 20, marginTop: 4 },
-  mapContainer: { width: SNAP_W, height: SNAP_H, overflow: 'hidden', borderRadius: 18 },
-  mapImage: { width: SNAP_W, height: SNAP_H },
-  mapPlaceholder: { width: SNAP_W, height: SNAP_H, alignItems: 'center', justifyContent: 'center' },
+  mapContainer: {
+    width: MAP_W,
+    height: MAP_H,
+    overflow: 'hidden',
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  noRoute: { fontFamily: 'Inter', fontSize: 13 },
   statsRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },
   statBlock: { flex: 1, alignItems: 'center', paddingVertical: 12 },
   statLabel: {
@@ -340,6 +298,6 @@ const styles = StyleSheet.create({
   shareCard: { position: 'absolute', left: -9999, width: 320, height: 480 },
   shareInner: { flex: 1, padding: 16, alignItems: 'center', justifyContent: 'center', gap: 12 },
   shareWordmark: { fontSize: 36, letterSpacing: 4 },
-  shareMap: { width: 288, height: 180, borderRadius: 12 },
+  shareMap: { width: 288, height: 170, borderRadius: 12, overflow: 'hidden' },
   shareDistance: { fontSize: 18, letterSpacing: 1 },
 });

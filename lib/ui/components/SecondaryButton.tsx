@@ -26,6 +26,9 @@ export default function SecondaryButton({ label, onPress, disabled, style }: Sec
       onPress={onPress}
       disabled={disabled}
       activeOpacity={0.75}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
     >
       <Text style={[styles.label, { color: palette.parchmentInk }]}>{label.toUpperCase()}</Text>
     </TouchableOpacity>

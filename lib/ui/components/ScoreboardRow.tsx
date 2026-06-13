@@ -4,7 +4,7 @@ import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
-  withDelay,
+  withSequence,
 } from 'react-native-reanimated';
 import { useTheme } from '../ThemeProvider';
 import PlayerToken from './PlayerToken';
@@ -33,8 +33,10 @@ export default function ScoreboardRow({
 
   useEffect(() => {
     if (!flash) return;
-    bgOpacity.value = withTiming(1, { duration: 100 });
-    bgOpacity.value = withDelay(500, withTiming(0, { duration: 500 }));
+    bgOpacity.value = withSequence(
+      withTiming(1, { duration: 100 }),
+      withTiming(0, { duration: 600 }),
+    );
   }, [flash, bgOpacity]);
 
   const flashStyle = useAnimatedStyle(() => ({
@@ -47,8 +49,7 @@ export default function ScoreboardRow({
         styles.row,
         {
           borderBottomColor: palette.landEdge,
-          borderLeftWidth: isMe ? 3 : 0,
-          borderLeftColor: palette.glowGold,
+          backgroundColor: isMe ? 'rgba(255,216,74,0.08)' : undefined,
         },
         flashStyle,
       ]}

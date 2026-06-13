@@ -1,8 +1,12 @@
 # Run-It
 
-Territory-based running game. You run in real life → your distance inside each neighborhood polygon converts to points → at midnight the top scorer "wins" the region for that day. Built as a 5–10 day MVP to demo GPS tracking, real geospatial logic in PostGIS, realtime leaderboards, and a Mapbox-styled map UI.
+Territory-based running game. You run in real life → your distance inside each neighborhood polygon converts to points → at midnight the top scorer "wins" the region for that day. Built as a 5–10 day MVP to demo GPS tracking, real geospatial logic in PostGIS, realtime leaderboards, and a board-game map UI.
 
-**Stack:** Expo dev-build · React Native · Supabase (Postgres + PostGIS + pg_cron + Realtime) · Mapbox · expo-location (background) · TypeScript end-to-end.
+**Stack:** Expo dev-build · React Native (+ react-native-web) · Supabase (Postgres + PostGIS + pg_cron + Realtime) · **MapLibre + OpenFreeMap (no API key)** · expo-location (background) · TypeScript end-to-end.
+
+**Maps need no token.** The map stack is [MapLibre](https://maplibre.org) with free [OpenFreeMap](https://openfreemap.org) vector tiles — no Mapbox account, no API key, nothing secret in the repo. Native uses `@maplibre/maplibre-react-native`; web uses `maplibre-gl`, both behind one `<TerritoryMap>` component.
+
+**Try it in a browser, no setup.** `npm run web` → click **"Preview app UI"** on the sign-in screen for a fully clickable tour (map, run→summary, leaderboard, profile) backed by mock data — no backend or account required.
 
 ## Architecture
 
@@ -48,21 +52,31 @@ Two filters, applied client-side before a point ever enters the buffer: accuracy
 
 ```
 .
-├── App.tsx                          nav + auth gate + Mapbox token bootstrap
-├── app.json                         Expo plugins, BG-location permissions
+├── App.tsx                          nav + auth gate + web phone-frame
+├── app.json                         Expo plugins (MapLibre, expo-location), BG-location permissions
 ├── eas.json                         dev / preview / prod build profiles
-├── .env.example                     copy → .env, fill in values
+├── .env.example                     copy → .env, fill in values (Supabase only)
 ├── lib/
 │   ├── supabase.ts                  client init (RN AsyncStorage persistence)
-│   ├── auth.tsx                     AuthProvider + useAuth()
+│   ├── auth.tsx                     AuthProvider + useAuth() (+ preview session)
 │   ├── location.ts                  BG TaskManager + filters + AsyncStorage buffer
 │   ├── runs.ts                      uploadRun() — insert + chunked points + rpc
 │   ├── distance.ts                  haversine (UI live distance only)
-│   └── colors.ts                    stable per-user HSL/hex
+│   ├── colors.ts                    stable per-user HSL/hex
+│   ├── geo.ts                       bbox + point-in-polygon (region-entered toast)
+│   ├── preview.ts                   mock data for the no-login browser tour
+│   └── ui/
+│       ├── tokens.ts · typography.ts · ThemeProvider.tsx   design system
+│       ├── mapStyle.ts             OpenFreeMap style URL (keyless)
+│       └── components/             Surface, PlayerToken, CoinRow, ScoreboardRow,
+│                                   ChallengeCard, CountdownBadge, BebasNumber, Toast,
+│                                   PrimaryButton, SecondaryButton,
+│                                   TerritoryMap(.tsx native / .web.tsx maplibre-gl)
 ├── screens/
-│   ├── SignIn.tsx                   email/password
-│   ├── MapHome.tsx                  Mapbox map, regions colored by yesterday's winner
-│   ├── Run.tsx                      Start/Stop, live polyline + distance + timer
+│   ├── SignIn.tsx                   email/password (+ "Preview app UI")
+│   ├── MapHome.tsx                  territory map, regions colored by owner; tap → ChallengeCard
+│   ├── Run.tsx                      Start/Stop, live polyline + distance + timer (web: geolocation)
+│   ├── RunSummary.tsx               animated SVG route, count-up, coin row, share card
 │   ├── Leaderboard.tsx              today's top 20 in a region, realtime
 │   └── Profile.tsx                  totals + sign-out
 ├── supabase/
@@ -99,17 +113,20 @@ npm run doctor                                    # confirms env + connectivity 
 
 After this, Supabase Studio is at http://127.0.0.1:54323. The mobile app reads from `http://127.0.0.1:54321` — works on Android emulator if you replace `127.0.0.1` with `10.0.2.2`, and on a physical phone over the same Wi-Fi if you swap in your computer's LAN IP.
 
+## Browser preview (zero setup)
+
+```bash
+npm install
+npm run web                # opens http://localhost:19006
+```
+
+On the sign-in screen click **"Preview app UI"** — a fully clickable tour (territory map, run → animated summary, leaderboard, profile) driven by mock data in [lib/preview.ts](lib/preview.ts). No Supabase, no account, no map token. Great for a quick look or a portfolio screenshot. To exercise the **real** backend in the browser, start local Supabase (below) and create an account instead.
+
 ## Setup (one-time, before any `expo start`)
 
 ### 1. External accounts
 
-**Mapbox** — https://account.mapbox.com (free)
-
-- Create a **public token** (default scopes) → goes into `.env` as `EXPO_PUBLIC_MAPBOX_PUBLIC_TOKEN` and into `app.json` → `extra.mapboxPublicToken`.
-- Create a **secret token** with the `DOWNLOADS:READ` scope → register as an EAS secret (used at native build time, never in the JS bundle):
-  ```bash
-  eas secret:create --scope project --name RNMAPBOX_MAPS_DOWNLOAD_TOKEN --value sk.eyJ...
-  ```
+**Maps** — none. MapLibre + OpenFreeMap is keyless; there is nothing to create, set, or keep secret. (If you ever need guaranteed uptime / high volume, self-host tiles or swap a provider — see [Self-hosting the basemap](#self-hosting-the-basemap).)
 
 **Supabase** — https://supabase.com (free)
 
@@ -137,10 +154,10 @@ eas init         # links the project
 
 ```bash
 cp .env.example .env
-# edit .env and paste Supabase URL + anon + service_role + Mapbox tokens
+# edit .env and paste Supabase URL + anon + service_role  (no map token — maps are keyless)
 ```
 
-Also paste the same Supabase URL + anon key + Mapbox public token into `app.json` → `extra` (so they're available at runtime via `Constants.expoConfig.extra`).
+Also paste the same Supabase URL + anon key into `app.json` → `extra` (so they're available at runtime via `Constants.expoConfig.extra`).
 
 ### 3. Seed your city's regions
 
@@ -164,7 +181,13 @@ npx expo start --dev-client
 # scan the QR with the dev-build app
 ```
 
-iOS works too — same `--platform ios` — but Android is the simpler permission story for demo purposes.
+A dev build is required because the native deps (MapLibre, reanimated, svg, view-shot, expo-font/location) aren't in Expo Go. No build secrets are needed — the map is keyless, so there is **no** `RNMAPBOX_MAPS_DOWNLOAD_TOKEN` / EAS secret step. iOS works too — same `--platform ios` — but Android is the simpler permission story for demo purposes.
+
+Background GPS, the foreground-service notification, and the share-sheet are device-only; in the browser the Run tab uses `navigator.geolocation` (foreground) and the preview tour simulates a run.
+
+### Self-hosting the basemap
+
+OpenFreeMap's public endpoint (`https://tiles.openfreemap.org/styles/liberty`, set in [lib/ui/mapStyle.ts](lib/ui/mapStyle.ts)) is free for any use with no key. It's community-hosted, so for guaranteed uptime / high volume either [self-host OpenFreeMap](https://openfreemap.org/quickstart/) or point `MAP_STYLE_URL` at another MapLibre style (e.g. a MapTiler key-scoped URL). One constant, one swap.
 
 ---
 
@@ -184,9 +207,21 @@ TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres npm run t
 npm run check
 ```
 
-`npm run test:integration` is skipped when `TEST_DATABASE_URL` is not set. Point it at a disposable Postgres database with PostGIS available; the test resets the public schema objects it owns.
+`npm run test:integration` is skipped when `TEST_DATABASE_URL` is not set. Point it at a **disposable** Postgres+PostGIS database — the test drops and rebuilds the schema, so never point it at your dev stack. A throwaway container mirrors CI:
 
-1. Open the app → sign up → drop into the Map tab → see real neighborhood polygons drawn.
+```bash
+docker run -d --name runit-test-pg -e POSTGRES_PASSWORD=postgres -p 54399:5432 postgis/postgis:17-3.5
+TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:54399/postgres npm run test:integration
+docker rm -f runit-test-pg
+```
+
+Browser (no device, no account):
+
+0. `npm run web` → **"Preview app UI"** → click through Map → Run → **Simulate run** → summary → Profile → tap a region → leaderboard. Every screen reachable, no dead buttons.
+
+On a device / real backend:
+
+1. Open the app → sign up → drop into the Map tab → see real neighborhood polygons drawn on the keyless MapLibre basemap.
 2. Switch to the Run tab → grant **Always** location → tap **Start** → walk a short loop → tap **Stop**.
 3. The post-run summary shows distance, points, duration, and GPS points. Switch to Map → tap the region you ran in → see your row at the top of today's leaderboard.
 4. Re-run the seed script (or run with a second account) → leaderboard reranks live via realtime.
@@ -196,7 +231,7 @@ npm run check
 
 ## Known sharp edges
 
-- **iOS background `Always` permission** requires a two-step prompt (`WhenInUse` first, then re-prompt). The app currently asks once; if iOS denies, demo on Android.
+- **iOS background `Always` permission** requires a two-step prompt (`WhenInUse` first, then re-prompt). `lib/location.ts → ensurePermissions()` requests foreground first and only re-prompts for background when it isn't already granted; if iOS still denies, demo on Android.
 - **Overpass `name=` matching** is exact. If your city has no admin-level-8/9/10 boundaries with that exact name, edit the query in `scripts/fetch_regions.ts` (try `name:en`, or a parent area).
 - **`pg_cron` is not on every Supabase plan**. Fallback: invoke `snapshot_daily_winners` from a Supabase Edge Function scheduled with cron-job.org, or just call the function manually before recording demo videos.
 - **Random-walk seed runs** can occasionally produce paths that hug a polygon edge tightly; if `process_run` returns 0 distance for a region, re-roll.

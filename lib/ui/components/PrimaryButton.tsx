@@ -33,6 +33,9 @@ export default function PrimaryButton({
       onPress={onPress}
       disabled={disabled || loading}
       activeOpacity={0.82}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
     >
       {loading ? (
         <ActivityIndicator color={fg} />

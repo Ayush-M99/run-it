@@ -1,15 +1,15 @@
-// Pre-flight check: confirm env + Supabase connectivity before EAS build.
+// Pre-flight check: confirm env + Supabase connectivity before a build.
 // Run: npx tsx scripts/doctor.ts
-// Flags: --skip-mapbox  Downgrade Mapbox token checks to warnings (useful in CI).
+//
+// The map stack is MapLibre + OpenFreeMap, which needs no API key — so there are
+// no Mapbox/token checks here. The only required config is Supabase.
 
 import { config } from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
 
 config();
 
-const skipMapbox = process.argv.includes('--skip-mapbox');
-
-type Check = { name: string; ok: boolean; warn?: boolean; detail?: string };
+type Check = { name: string; ok: boolean; detail?: string };
 
 async function run(): Promise<Check[]> {
   const checks: Check[] = [];
@@ -17,8 +17,6 @@ async function run(): Promise<Check[]> {
   const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
   const anon = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const mapboxPub = process.env.EXPO_PUBLIC_MAPBOX_PUBLIC_TOKEN;
-  const mapboxDl = process.env.MAPBOX_DOWNLOADS_TOKEN || process.env.RNMAPBOX_MAPS_DOWNLOAD_TOKEN;
 
   checks.push({
     name: 'EXPO_PUBLIC_SUPABASE_URL set',
@@ -30,24 +28,6 @@ async function run(): Promise<Check[]> {
     ok: !!anon && !anon.startsWith('PASTE_'),
   });
   checks.push({ name: 'SUPABASE_SERVICE_ROLE_KEY set (server only)', ok: !!serviceKey });
-  checks.push({
-    name: 'EXPO_PUBLIC_MAPBOX_PUBLIC_TOKEN set',
-    ok: skipMapbox || (!!mapboxPub && mapboxPub.startsWith('pk.')),
-    warn: skipMapbox && !(!!mapboxPub && mapboxPub.startsWith('pk.')),
-    detail:
-      skipMapbox && !(!!mapboxPub && mapboxPub.startsWith('pk.'))
-        ? 'skipped (--skip-mapbox)'
-        : undefined,
-  });
-  checks.push({
-    name: 'MAPBOX_DOWNLOADS_TOKEN set (or RNMAPBOX_MAPS_DOWNLOAD_TOKEN)',
-    ok: skipMapbox || (!!mapboxDl && mapboxDl.startsWith('sk.')),
-    warn: skipMapbox && !(!!mapboxDl && mapboxDl.startsWith('sk.')),
-    detail:
-      skipMapbox && !(!!mapboxDl && mapboxDl.startsWith('sk.'))
-        ? 'skipped (--skip-mapbox)'
-        : undefined,
-  });
 
   if (url && anon && !url.startsWith('PASTE_')) {
     const sb = createClient(url, anon, {
@@ -75,6 +55,22 @@ async function run(): Promise<Check[]> {
         detail: e?.message ?? String(e),
       });
     }
+
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      const { data, error } = await sb.rpc('current_region_leaders', { p_date: today });
+      checks.push({
+        name: 'current_region_leaders() RPC exists',
+        ok: !error,
+        detail: error ? error.message : `${(data as unknown[] | null)?.length ?? 0} leaders today`,
+      });
+    } catch (e: any) {
+      checks.push({
+        name: 'current_region_leaders() RPC exists',
+        ok: false,
+        detail: e?.message ?? String(e),
+      });
+    }
   }
 
   return checks;
@@ -82,18 +78,15 @@ async function run(): Promise<Check[]> {
 
 run().then((checks) => {
   let bad = 0;
-  let warned = 0;
   for (const c of checks) {
-    const mark = c.warn ? 'WARN' : c.ok ? 'OK  ' : 'FAIL';
+    const mark = c.ok ? 'OK  ' : 'FAIL';
     console.log(`[${mark}] ${c.name}${c.detail ? ' — ' + c.detail : ''}`);
-    if (!c.ok && !c.warn) bad++;
-    if (c.warn) warned++;
+    if (!c.ok) bad++;
   }
   console.log('');
   if (bad === 0) {
-    const warnNote = warned > 0 ? ` (${warned} warning(s))` : '';
     console.log(
-      `All checks passed${warnNote}. You're ready for: eas build --profile development --platform android`,
+      `All ${checks.length} checks passed. You're ready for: eas build --profile development --platform android`,
     );
   } else {
     console.log(`${bad} check(s) failed. Fix the above, then re-run.`);

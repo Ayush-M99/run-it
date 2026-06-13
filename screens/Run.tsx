@@ -1,43 +1,63 @@
 import { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Platform } from 'react-native';
-import { MapView, Camera, ShapeSource, LineLayer, UserLocation } from '@rnmapbox/maps';
-import Constants from 'expo-constants';
-import { startRun, stopRun, useLiveRun, clearActiveRun, recoverActiveRun } from '../lib/location';
+import {
+  startRun,
+  stopRun,
+  useLiveRun,
+  clearActiveRun,
+  recoverActiveRun,
+  type RunPoint,
+} from '../lib/location';
 import { uploadRun } from '../lib/runs';
 import { useAuth } from '../lib/auth';
 import { pathDistanceMeters } from '../lib/distance';
 import { userColorHex } from '../lib/colors';
 import { useTheme } from '../lib/ui';
-import { PrimaryButton, BebasNumber, CoinRow, Toast } from '../lib/ui/components';
+import { PrimaryButton, BebasNumber, CoinRow, Toast, TerritoryMap } from '../lib/ui/components';
 import { pointInPolygon, bbox } from '../lib/geo';
 import { supabase } from '../lib/supabase';
+import {
+  isPreview,
+  PREVIEW_REGIONS,
+  PREVIEW_RUN_COORDS,
+  PREVIEW_MAP_CENTER,
+  previewRunParams,
+} from '../lib/preview';
 
 type RegionBBox = { minX: number; minY: number; maxX: number; maxY: number };
 type RegionRow = { id: number; name: string; geom: GeoJSON.Polygon; bb: RegionBBox };
 
-const PARCHMENT_STYLE =
-  (Constants.expoConfig?.extra?.mapboxParchmentStyleUrl as string | undefined) ??
-  'mapbox://styles/mapbox/outdoors-v12';
-const MAPBOX_TOKEN =
-  process.env.EXPO_PUBLIC_MAPBOX_PUBLIC_TOKEN ??
-  (Constants.expoConfig?.extra?.mapboxPublicToken as string | undefined);
-const HAS_MAPBOX_TOKEN = !!MAPBOX_TOKEN && !MAPBOX_TOKEN.startsWith('PASTE_');
+const IS_WEB = Platform.OS === 'web';
 
 export default function Run({ navigation }: any) {
   const { session } = useAuth();
+  const preview = isPreview(session);
   const { palette } = useTheme();
   const [active, setActive] = useState(false);
   const [busy, setBusy] = useState(false);
   const [, setTick] = useState(0);
   const startedRef = useRef<number | null>(null);
-  const points = useLiveRun(active);
+
+  // Point sources: native reads the background-task buffer; web/preview keep a
+  // local buffer (browser geolocation, or a played-back mock route).
+  const nativePoints = useLiveRun(active && !IS_WEB);
+  const [webPoints, setWebPoints] = useState<RunPoint[]>([]);
+  const points = IS_WEB ? webPoints : nativePoints;
+
+  const watchIdRef = useRef<number | null>(null);
+  const simTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
   const visitedRegions = useRef<Set<number>>(new Set());
   const [toastMsg, setToastMsg] = useState('');
   const [toastVisible, setToastVisible] = useState(false);
   const [regions, setRegions] = useState<RegionRow[]>([]);
 
-  // load regions for PIP check
+  // load regions for the region-entered toast (bbox + ray-cast)
   useEffect(() => {
+    if (preview) {
+      setRegions(PREVIEW_REGIONS.map((r) => ({ ...r, bb: bbox(r.geom) })));
+      return;
+    }
     supabase.rpc('regions_as_geojson').then(({ data }) => {
       if (!data) return;
       setRegions(
@@ -47,9 +67,11 @@ export default function Run({ navigation }: any) {
         }),
       );
     });
-  }, []);
+  }, [preview]);
 
+  // recover an interrupted native run on cold start
   useEffect(() => {
+    if (IS_WEB) return;
     recoverActiveRun().then((r) => {
       if (r) {
         startedRef.current = r.startedAt;
@@ -58,19 +80,19 @@ export default function Run({ navigation }: any) {
     });
   }, []);
 
+  // 1Hz clock while active
   useEffect(() => {
     if (!active) return;
     const id = setInterval(() => setTick((t) => t + 1), 1000);
     return () => clearInterval(id);
   }, [active]);
 
-  // check region entry on each new point
+  // region-entry toast on each new point
   useEffect(() => {
     if (!active || points.length === 0) return;
     const last = points[points.length - 1];
     for (const r of regions) {
       if (visitedRegions.current.has(r.id)) continue;
-      // bbox pre-filter: skip ray-cast if point is outside the bounding box
       if (
         last.lng < r.bb.minX ||
         last.lng > r.bb.maxX ||
@@ -86,16 +108,93 @@ export default function Run({ navigation }: any) {
     }
   }, [points, active, regions]);
 
+  // cleanup timers/watchers on unmount
+  useEffect(() => {
+    return () => {
+      if (watchIdRef.current != null && typeof navigator !== 'undefined') {
+        navigator.geolocation?.clearWatch(watchIdRef.current);
+      }
+      if (simTimerRef.current) clearInterval(simTimerRef.current);
+    };
+  }, []);
+
   const distance = pathDistanceMeters(points.map((p) => ({ latitude: p.lat, longitude: p.lng })));
   const elapsedMs = active && startedRef.current ? Date.now() - startedRef.current : 0;
+  const polylineColor = session ? userColorHex(session.user.id) : palette.blue;
 
-  const lineGeoJSON = {
-    type: 'Feature' as const,
+  const lineGeoJSON: GeoJSON.Feature = {
+    type: 'Feature',
     properties: {},
-    geometry: { type: 'LineString' as const, coordinates: points.map((p) => [p.lng, p.lat]) },
+    geometry: { type: 'LineString', coordinates: points.map((p) => [p.lng, p.lat]) },
   };
+  const lastPoint: [number, number] | undefined = points.length
+    ? [points[points.length - 1].lng, points[points.length - 1].lat]
+    : undefined;
+
+  // ── preview: play back a mock route, then open the summary ────────────────────
+  function startSimulatedRun() {
+    visitedRegions.current = new Set();
+    setWebPoints([]);
+    startedRef.current = Date.now();
+    setActive(true);
+    let i = 0;
+    simTimerRef.current = setInterval(() => {
+      i += 1;
+      const now = Date.now();
+      setWebPoints(
+        PREVIEW_RUN_COORDS.slice(0, i).map((c, idx) => ({
+          ts: now - (i - idx) * 1000,
+          lat: c[1],
+          lng: c[0],
+          acc: 5,
+          speed: 2.4,
+        })),
+      );
+      if (i >= PREVIEW_RUN_COORDS.length) {
+        if (simTimerRef.current) clearInterval(simTimerRef.current);
+        simTimerRef.current = null;
+        setActive(false);
+        navigation?.navigate?.('RunSummary', previewRunParams());
+      }
+    }, 110);
+  }
+
+  // ── web (real session): foreground browser geolocation ────────────────────────
+  function startWebRun() {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setToastMsg('Geolocation not available in this browser.');
+      setToastVisible(true);
+      return;
+    }
+    visitedRegions.current = new Set();
+    setWebPoints([]);
+    startedRef.current = Date.now();
+    setActive(true);
+    watchIdRef.current = navigator.geolocation.watchPosition(
+      (pos) => {
+        setWebPoints((prev) => [
+          ...prev,
+          {
+            ts: pos.timestamp,
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            acc: pos.coords.accuracy ?? 9999,
+            speed: pos.coords.speed ?? -1,
+          },
+        ]);
+      },
+      (err) => {
+        setToastMsg(`Location error: ${err.message}`);
+        setToastVisible(true);
+      },
+      { enableHighAccuracy: true, maximumAge: 1000 },
+    );
+  }
 
   async function onStart() {
+    if (preview) return startSimulatedRun();
+    if (IS_WEB) return startWebRun();
+    // native
     setBusy(true);
     visitedRegions.current = new Set();
     const r = await startRun();
@@ -110,7 +209,53 @@ export default function Run({ navigation }: any) {
   }
 
   async function onStop() {
+    // preview: jump straight to the summary with mock totals
+    if (preview) {
+      if (simTimerRef.current) clearInterval(simTimerRef.current);
+      simTimerRef.current = null;
+      setActive(false);
+      navigation?.navigate?.('RunSummary', previewRunParams());
+      return;
+    }
+
     if (!session) return;
+
+    // web (real): stop the watcher, upload the foreground track
+    if (IS_WEB) {
+      if (watchIdRef.current != null) navigator.geolocation?.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+      setActive(false);
+      const pts = webPoints;
+      if (pts.length < 2) {
+        setToastMsg('Run too short — move around to record GPS points.');
+        setToastVisible(true);
+        return;
+      }
+      setBusy(true);
+      const upload = await uploadRun({
+        userId: session.user.id,
+        startedAt: startedRef.current ?? pts[0].ts,
+        endedAt: Date.now(),
+        points: pts,
+      });
+      setBusy(false);
+      if ('error' in upload) {
+        setToastMsg('Upload failed: ' + upload.error);
+        setToastVisible(true);
+        return;
+      }
+      navigation?.navigate?.('RunSummary', {
+        distanceM: upload.distanceM,
+        durationMs: Date.now() - (startedRef.current ?? pts[0].ts),
+        points: Math.floor(upload.distanceM / 10),
+        pointCount: pts.length,
+        coords: pts.map((p) => [p.lng, p.lat] as [number, number]),
+        userId: session.user.id,
+      });
+      return;
+    }
+
+    // native
     setBusy(true);
     const r = await stopRun();
     setActive(false);
@@ -144,40 +289,21 @@ export default function Run({ navigation }: any) {
     });
   }
 
-  const polylineColor = session ? userColorHex(session.user.id) : palette.blue;
+  const startLabel = preview ? 'Simulate run' : 'Start Run';
 
   return (
     <View style={styles.root}>
       <Toast message={toastMsg} visible={toastVisible} onHide={() => setToastVisible(false)} />
 
-      {Platform.OS === 'web' && !HAS_MAPBOX_TOKEN ? (
-        <View style={[styles.previewRunMap, { backgroundColor: palette.parchment }]}>
-          <View style={[styles.previewRoad, { backgroundColor: palette.landEdge }]} />
-          <View style={[styles.previewRoadAlt, { backgroundColor: palette.landEdge }]} />
-          <View style={[styles.previewRoute, { borderColor: polylineColor }]} />
-          <Text style={[styles.previewRunLabel, { color: palette.parchmentMid }]}>
-            Preview route map. Add Mapbox token for live GPS map.
-          </Text>
-        </View>
-      ) : (
-        <MapView style={styles.map} styleURL={PARCHMENT_STYLE}>
-          <Camera followUserLocation followZoomLevel={16} />
-          <UserLocation />
-          {points.length >= 2 && (
-            <ShapeSource id="run-path" shape={lineGeoJSON}>
-              <LineLayer
-                id="run-path-line"
-                style={{
-                  lineColor: polylineColor,
-                  lineWidth: 6,
-                  lineCap: 'round',
-                  lineJoin: 'round',
-                }}
-              />
-            </ShapeSource>
-          )}
-        </MapView>
-      )}
+      <TerritoryMap
+        style={styles.map}
+        center={IS_WEB ? (lastPoint ?? PREVIEW_MAP_CENTER) : undefined}
+        zoom={15}
+        followUser={!IS_WEB}
+        showUser={!preview}
+        routeLine={points.length >= 2 ? lineGeoJSON : null}
+        routeColor={polylineColor}
+      />
 
       {/* HUD */}
       <View
@@ -202,7 +328,7 @@ export default function Run({ navigation }: any) {
         )}
 
         <PrimaryButton
-          label={active ? 'Stop Run' : 'Start Run'}
+          label={active ? 'Stop Run' : startLabel}
           onPress={active ? onStop : onStart}
           loading={busy}
           danger={active}
@@ -244,29 +370,6 @@ function fmtTime(ms: number): string {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   map: { flex: 1 },
-  previewRunMap: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  previewRoad: {
-    position: 'absolute',
-    width: '130%',
-    height: 38,
-    transform: [{ rotate: '-18deg' }],
-    opacity: 0.35,
-  },
-  previewRoadAlt: {
-    position: 'absolute',
-    width: '120%',
-    height: 24,
-    transform: [{ rotate: '24deg' }],
-    opacity: 0.25,
-  },
-  previewRoute: {
-    width: 220,
-    height: 150,
-    borderWidth: 6,
-    borderRadius: 80,
-    transform: [{ rotate: '-12deg' }],
-  },
-  previewRunLabel: { position: 'absolute', top: 120, fontFamily: 'Inter', fontSize: 12 },
   hudContainer: {
     position: 'absolute',
     left: 16,

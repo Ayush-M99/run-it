@@ -1,19 +1,18 @@
 import { useEffect, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ActivityIndicator,
-  Platform,
-} from 'react-native';
-import { MapView, Camera, ShapeSource, FillLayer, LineLayer } from '@rnmapbox/maps';
-import Constants from 'expo-constants';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { userColorHex } from '../lib/colors';
 import { useAuth } from '../lib/auth';
 import { useTheme } from '../lib/ui';
-import { ChallengeCard } from '../lib/ui/components';
+import { ChallengeCard, TerritoryMap } from '../lib/ui/components';
+import { MAP_FALLBACK_CENTER } from '../lib/ui/mapStyle';
+import {
+  isPreview,
+  PREVIEW_REGIONS,
+  previewOwners,
+  PREVIEW_MAP_CENTER,
+  PREVIEW_MAP_ZOOM,
+} from '../lib/preview';
 
 type RegionRow = { id: number; name: string; geom: GeoJSON.Polygon };
 type TerritoryOwner = {
@@ -24,42 +23,33 @@ type TerritoryOwner = {
   display_name?: string;
 };
 
-const PARCHMENT_STYLE =
-  (Constants.expoConfig?.extra?.mapboxParchmentStyleUrl as string | undefined) ??
-  'mapbox://styles/mapbox/outdoors-v12';
-const MAPBOX_TOKEN =
-  process.env.EXPO_PUBLIC_MAPBOX_PUBLIC_TOKEN ??
-  (Constants.expoConfig?.extra?.mapboxPublicToken as string | undefined);
-const HAS_MAPBOX_TOKEN = !!MAPBOX_TOKEN && !MAPBOX_TOKEN.startsWith('PASTE_');
-
-const FALLBACK_CENTER: [number, number] = [-74.006, 40.7128];
-const PREVIEW_REGIONS = [
-  { id: 101, name: 'Harbor Loop', color: '#5b9bd5', leader: 'Preview Runner', points: 420 },
-  { id: 102, name: 'Market Mile', color: '#f0b64d', leader: 'Bex', points: 370 },
-  { id: 103, name: 'River Ward', color: '#57a773', leader: 'Cam', points: 280 },
-  { id: 104, name: 'Old Town', color: '#c65f63', leader: 'Dee', points: 210 },
-  { id: 105, name: 'Parkside', color: '#8f6bd9', leader: 'Eli', points: 180 },
-  { id: 106, name: 'North Grid', color: '#3f7f82', leader: 'Fin', points: 140 },
-];
-
 export default function MapHome({
   onRegionTap,
 }: {
   onRegionTap: (regionId: number, regionName: string) => void;
 }) {
   const { session } = useAuth();
+  const preview = isPreview(session);
   const { palette } = useTheme();
-  const [regions, setRegions] = useState<RegionRow[]>([]);
-  const [yesterdayWinners, setYesterdayWinners] = useState<Record<number, TerritoryOwner>>({});
-  const [todayLeaders, setTodayLeaders] = useState<Record<number, TerritoryOwner>>({});
-  const [loading, setLoading] = useState(true);
+  const [regions, setRegions] = useState<RegionRow[]>(preview ? PREVIEW_REGIONS : []);
+  const [yesterdayWinners, setYesterdayWinners] = useState<Record<number, TerritoryOwner>>(
+    preview ? previewOwners('yesterday') : {},
+  );
+  const [todayLeaders, setTodayLeaders] = useState<Record<number, TerritoryOwner>>(
+    preview ? previewOwners('today') : {},
+  );
+  const [loading, setLoading] = useState(!preview);
   const [view, setView] = useState<'today' | 'yesterday'>('today');
 
   // card state
   const [cardVisible, setCardVisible] = useState(false);
   const [cardRegion, setCardRegion] = useState<{ id: number; name: string } | null>(null);
 
+  // owner user_id → display_name (RPC/winners rows don't include names)
+  const [names, setNames] = useState<Record<string, string>>({});
+
   useEffect(() => {
+    if (preview) return; // mock data is seeded into state above
     let cancelled = false;
     (async () => {
       const { data: rs, error } = await supabase.rpc('regions_as_geojson');
@@ -88,9 +78,10 @@ export default function MapHome({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [preview]);
 
   useEffect(() => {
+    if (preview) return;
     let cancelled = false;
     const today = new Date().toISOString().slice(0, 10);
 
@@ -116,7 +107,33 @@ export default function MapHome({
       cancelled = true;
       supabase.removeChannel(channel);
     };
-  }, []);
+  }, [preview]);
+
+  // resolve display names for whoever currently owns regions
+  useEffect(() => {
+    if (preview) return;
+    const ids = Array.from(
+      new Set(
+        [...Object.values(todayLeaders), ...Object.values(yesterdayWinners)].map((o) => o.user_id),
+      ),
+    );
+    const missing = ids.filter((id) => !(id in names));
+    if (missing.length === 0) return;
+    supabase
+      .from('profiles')
+      .select('user_id,display_name')
+      .in('user_id', missing)
+      .then(({ data }) => {
+        if (!data) return;
+        setNames((prev) => {
+          const next = { ...prev };
+          for (const p of data as Array<{ user_id: string; display_name: string }>) {
+            next[p.user_id] = p.display_name;
+          }
+          return next;
+        });
+      });
+  }, [todayLeaders, yesterdayWinners, preview, names]);
 
   const owners = view === 'today' ? todayLeaders : yesterdayWinners;
 
@@ -139,18 +156,11 @@ export default function MapHome({
     }),
   };
 
-  const center = regions[0]?.geom.coordinates[0]?.[0]
-    ? [regions[0].geom.coordinates[0][0][0], regions[0].geom.coordinates[0][0][1]]
-    : FALLBACK_CENTER;
-
-  function handleRegionPress(e: any) {
-    const f = e.features[0] as GeoJSON.Feature | undefined;
-    const props = f?.properties as { regionId?: number; name?: string } | undefined;
-    if (props?.regionId != null && props.name) {
-      setCardRegion({ id: props.regionId, name: props.name });
-      setCardVisible(true);
-    }
-  }
+  const center: [number, number] = preview
+    ? PREVIEW_MAP_CENTER
+    : regions[0]?.geom.coordinates[0]?.[0]
+      ? [regions[0].geom.coordinates[0][0][0], regions[0].geom.coordinates[0][0][1]]
+      : MAP_FALLBACK_CENTER;
 
   const cardOwner = cardRegion ? owners[cardRegion.id] : undefined;
 
@@ -174,34 +184,16 @@ export default function MapHome({
         </View>
       </View>
 
-      {Platform.OS === 'web' && !HAS_MAPBOX_TOKEN ? (
-        <PreviewTerritoryMap
-          onRegionPress={(id, name) => {
-            setCardRegion({ id, name });
-            setCardVisible(true);
-          }}
-        />
-      ) : (
-        <MapView style={styles.map} styleURL={PARCHMENT_STYLE}>
-          <Camera centerCoordinate={center as [number, number]} zoomLevel={12} />
-          {regions.length > 0 && (
-            <ShapeSource id="regions" shape={fc} onPress={handleRegionPress}>
-              <FillLayer
-                id="regions-fill"
-                style={{ fillColor: ['get', 'fillColor'], fillOpacity: 0.3 }}
-              />
-              <LineLayer
-                id="regions-line"
-                style={{
-                  lineColor: ['case', ['get', 'isMine'], palette.glowGold, palette.landEdge],
-                  lineWidth: ['case', ['get', 'isMine'], 3, 1.5],
-                  lineOpacity: 0.85,
-                }}
-              />
-            </ShapeSource>
-          )}
-        </MapView>
-      )}
+      <TerritoryMap
+        style={styles.map}
+        center={center}
+        zoom={preview ? PREVIEW_MAP_ZOOM : 12}
+        regions={regions.length > 0 ? fc : null}
+        onRegionPress={(id, name) => {
+          setCardRegion({ id, name });
+          setCardVisible(true);
+        }}
+      />
 
       {loading && (
         <View style={[styles.loadingBadge, { backgroundColor: `${palette.ink}ee` }]}>
@@ -223,7 +215,7 @@ export default function MapHome({
         visible={cardVisible}
         regionName={cardRegion?.name ?? ''}
         ownerUserId={cardOwner?.user_id}
-        ownerName={cardOwner?.display_name}
+        ownerName={cardOwner?.display_name ?? (cardOwner ? names[cardOwner.user_id] : undefined)}
         points={cardOwner?.points}
         distanceKm={cardOwner?.distance_m != null ? cardOwner.distance_m / 1000 : undefined}
         onOpenLeaderboard={() => {
@@ -232,42 +224,6 @@ export default function MapHome({
         }}
         onDismiss={() => setCardVisible(false)}
       />
-    </View>
-  );
-}
-
-function PreviewTerritoryMap({
-  onRegionPress,
-}: {
-  onRegionPress: (regionId: number, regionName: string) => void;
-}) {
-  const { palette } = useTheme();
-  return (
-    <View style={[styles.previewMap, { backgroundColor: palette.parchment }]}>
-      <View style={styles.previewGrid}>
-        {PREVIEW_REGIONS.map((region, index) => (
-          <TouchableOpacity
-            key={region.id}
-            style={[
-              styles.previewRegion,
-              {
-                backgroundColor: `${region.color}66`,
-                borderColor: index === 0 ? palette.glowGold : palette.landEdge,
-                transform: [{ rotate: index % 2 === 0 ? '-2deg' : '2deg' }],
-              },
-            ]}
-            onPress={() => onRegionPress(region.id, region.name)}
-          >
-            <Text style={[styles.previewRegionName, { color: palette.ink }]}>{region.name}</Text>
-            <Text style={[styles.previewLeader, { color: palette.parchmentInk }]}>
-              {region.leader} · {region.points} pts
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-      <Text style={[styles.previewNote, { color: palette.parchmentMid }]}>
-        Preview map. Add Mapbox token for live map tiles.
-      </Text>
     </View>
   );
 }
@@ -289,6 +245,9 @@ function ToggleOption({
         { backgroundColor: active ? palette.glowGold : 'transparent', borderRadius: radii.sm },
       ]}
       onPress={onPress}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
     >
       <Text style={[styles.toggleText, { color: active ? palette.ink : palette.dim }]}>
         {label}
@@ -300,19 +259,6 @@ function ToggleOption({
 const styles = StyleSheet.create({
   root: { flex: 1 },
   map: { flex: 1 },
-  previewMap: { flex: 1, padding: 18, justifyContent: 'center' },
-  previewGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, justifyContent: 'center' },
-  previewRegion: {
-    width: '44%',
-    minHeight: 130,
-    borderWidth: 2,
-    borderRadius: 18,
-    padding: 14,
-    justifyContent: 'space-between',
-  },
-  previewRegionName: { fontFamily: 'BebasNeue', fontSize: 30, letterSpacing: 1 },
-  previewLeader: { fontFamily: 'Inter-Bold', fontSize: 12 },
-  previewNote: { textAlign: 'center', marginTop: 22, fontFamily: 'Inter', fontSize: 12 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

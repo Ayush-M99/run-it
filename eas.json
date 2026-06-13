@@ -13,9 +13,6 @@
       },
       "ios": {
         "simulator": false
-      },
-      "env": {
-        "RNMAPBOX_MAPS_DOWNLOAD_TOKEN": "set-via-eas-secret-create"
       }
     },
     "preview": {
