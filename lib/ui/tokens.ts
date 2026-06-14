@@ -1,5 +1,5 @@
 // Dark "Aurora Night" theme. The real map is the hero; UI chrome is glass over dark.
-export const palette = {
+export const darkPalette = {
   // ── surfaces ──────────────────────────────────────────────
   bg: '#0A0E16', // app background
   bgElev: '#0E1320',
@@ -49,6 +49,57 @@ export const palette = {
   shadowMid: 'rgba(0,0,0,0.45)',
   shadowHard: 'rgba(0,0,0,0.60)',
 };
+
+// Light "Voyager" theme — same token keys, light-appropriate values, so every
+// screen that reads semantic tokens flips automatically.
+export const lightPalette: typeof darkPalette = {
+  bg: '#EEF1F5',
+  bgElev: '#FFFFFF',
+  surface: '#FFFFFF',
+  surfaceAlt: '#EDF0F4',
+  glass: 'rgba(255,255,255,0.82)',
+  line: 'rgba(20,26,36,0.10)',
+  lineStrong: 'rgba(20,26,36,0.18)',
+
+  text: '#141A24',
+  textDim: '#46505F',
+  muted: '#6B7686',
+
+  rose: '#E11D48',
+  roseDeep: '#BE123C',
+  blue: '#2563EB',
+  blueDeep: '#1D4ED8',
+  blueText: '#1D4ED8',
+  gold: '#D99A24',
+  glowGold: '#E0A93A',
+  teal: '#0EA5A2',
+  violet: '#7C3AED',
+  amber: '#D97706',
+  green: '#059669',
+  red: '#DC2626',
+  orange: '#EA580C',
+  purple: '#7C3AED',
+  yellow: '#D99A24',
+  water: '#A8D8EA',
+  white: '#FFFFFF',
+  ink: '#0A0E16',
+
+  cream: '#FFFFFF',
+  parchment: '#EEF1F5',
+  parchmentInk: '#141A24',
+  parchmentMid: '#6B7686',
+  landFill: '#EDF0F4',
+  landEdge: 'rgba(20,26,36,0.12)',
+  dim: 'rgba(20,26,36,0.40)',
+  offWhite: 'rgba(20,26,36,0.06)',
+
+  shadowSoft: 'rgba(20,26,36,0.10)',
+  shadowMid: 'rgba(20,26,36,0.16)',
+  shadowHard: 'rgba(20,26,36,0.24)',
+};
+
+// Default export stays dark (primary). Direct importers (e.g. auth screen) keep dark.
+export const palette = darkPalette;
 
 export const space = {
   0: 0,

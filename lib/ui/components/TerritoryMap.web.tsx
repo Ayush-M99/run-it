@@ -48,6 +48,7 @@ export default function TerritoryMap({
 }: TerritoryMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const tileRef = useRef<L.TileLayer | null>(null);
   const regionLayerRef = useRef<L.GeoJSON | null>(null);
   const markerLayerRef = useRef<L.LayerGroup | null>(null);
   const routeLayerRef = useRef<L.Polyline | null>(null);
@@ -66,7 +67,7 @@ export default function TerritoryMap({
       zoom,
     });
     mapRef.current = map;
-    L.tileLayer(theme === 'light' ? CARTO_LIGHT_TILES : CARTO_DARK_TILES, {
+    tileRef.current = L.tileLayer(theme === 'light' ? CARTO_LIGHT_TILES : CARTO_DARK_TILES, {
       attribution: MAP_ATTRIBUTION,
       subdomains: 'abcd',
       maxZoom: 20,
@@ -149,6 +150,18 @@ export default function TerritoryMap({
       { color: routeColor ?? '#FB4D7D', weight: 6, lineCap: 'round', lineJoin: 'round' },
     ).addTo(map);
   }
+
+  // swap basemap tiles when the theme changes
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (tileRef.current) tileRef.current.remove();
+    tileRef.current = L.tileLayer(theme === 'light' ? CARTO_LIGHT_TILES : CARTO_DARK_TILES, {
+      attribution: MAP_ATTRIBUTION,
+      subdomains: 'abcd',
+      maxZoom: 20,
+    }).addTo(map);
+  }, [theme]);
 
   useEffect(() => {
     syncRegions();

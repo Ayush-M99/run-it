@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { userColorHex } from '../lib/colors';
@@ -20,7 +20,7 @@ type RunRow = { id: string; started_at: string; distance_m: number };
 export default function Profile() {
   const { session, signOut } = useAuth();
   const preview = isPreview(session);
-  const { palette, radii } = useTheme();
+  const { palette, radii, mode, setMode } = useTheme();
   const [stats, setStats] = useState<Stats | null>(preview ? PREVIEW_PROFILE_STATS : null);
   const [recent, setRecent] = useState<RunRow[]>(preview ? PREVIEW_RECENT_RUNS : []);
 
@@ -138,8 +138,52 @@ export default function Profile() {
         </Surface>
       )}
 
+      <Text style={[styles.sectionLabel, { color: palette.muted }]}>Appearance</Text>
+      <View
+        style={[
+          styles.modeRow,
+          { backgroundColor: palette.surface, borderColor: palette.line, borderRadius: radii.md },
+        ]}
+      >
+        <ModeBtn label="Dark" active={mode === 'dark'} onPress={() => setMode('dark')} />
+        <ModeBtn label="Light" active={mode === 'light'} onPress={() => setMode('light')} />
+      </View>
+
       <SecondaryButton label="Sign out" onPress={signOut} />
     </ScrollView>
+  );
+}
+
+function ModeBtn({
+  label,
+  active,
+  onPress,
+}: {
+  label: string;
+  active: boolean;
+  onPress: () => void;
+}) {
+  const { palette, radii } = useTheme();
+  return (
+    <TouchableOpacity
+      style={[
+        styles.modeBtn,
+        { backgroundColor: active ? palette.blue : 'transparent', borderRadius: radii.sm },
+      ]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+    >
+      <Text
+        style={{
+          color: active ? palette.white : palette.muted,
+          fontFamily: 'Inter-Bold',
+          fontSize: 13,
+        }}
+      >
+        {label}
+      </Text>
+    </TouchableOpacity>
   );
 }
 
@@ -208,6 +252,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   empty: { fontFamily: 'Inter', fontSize: 14, marginBottom: 24 },
+  modeRow: { flexDirection: 'row', borderWidth: 1, padding: 3, marginBottom: 16, gap: 4 },
+  modeBtn: { flex: 1, alignItems: 'center', paddingVertical: 10 },
   runRow: { flexDirection: 'row', justifyContent: 'space-between', padding: 12 },
   runDate: { fontFamily: 'Inter', fontSize: 13 },
   runDist: { fontSize: 18 },

@@ -43,7 +43,7 @@ export default function MapHome({
 }) {
   const { session } = useAuth();
   const preview = isPreview(session);
-  const { palette } = useTheme();
+  const { palette, mode } = useTheme();
   const [regions, setRegions] = useState<RegionRow[]>(preview ? PREVIEW_REGIONS : []);
   const [yesterdayWinners, setYesterdayWinners] = useState<Record<number, TerritoryOwner>>(
     preview ? previewOwners('yesterday') : {},
@@ -194,6 +194,7 @@ export default function MapHome({
     <View style={[styles.root, { backgroundColor: palette.bg }]}>
       <TerritoryMap
         style={styles.map}
+        theme={mode}
         center={center}
         zoom={preview ? PREVIEW_MAP_ZOOM : MAP_DEFAULT_ZOOM}
         regions={regions.length > 0 ? fc : null}
@@ -206,7 +207,7 @@ export default function MapHome({
 
       {/* floating header */}
       <View style={styles.header} pointerEvents="box-none">
-        <Text style={[styles.brand, { color: palette.white }]}>
+        <Text style={[styles.brand, { color: palette.text }]}>
           RUN<Text style={{ color: palette.rose }}>·</Text>IT
         </Text>
         <View

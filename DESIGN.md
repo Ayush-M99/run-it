@@ -4,6 +4,8 @@
 
 Dark, map-first. The real map (CARTO basemap) is the hero surface; UI chrome is glass and hairline borders floating over it. Glossy colored pins mark each region's leader. Space Grotesk gives a premium, geometric, competitive voice; Inter keeps data legible. Energetic without being neon-esports — premium first.
 
+A **light "Voyager"** theme ships alongside dark (toggle in Profile → Appearance). It reuses the same semantic tokens with light values (`lightPalette` in `lib/ui/tokens.ts`) and swaps the basemap to CARTO `voyager`; `useTheme().mode` drives the map theme, nav chrome, and status bar. Dark is the default.
+
 ## Colors
 
 Dark "Aurora Night" palette (`lib/ui/tokens.ts`).

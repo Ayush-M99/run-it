@@ -1,10 +1,48 @@
-import React, { createContext, useContext } from 'react';
-import { theme, Theme } from './theme';
+import React, { createContext, useContext, useMemo, useState, useCallback } from 'react';
+import { darkPalette, lightPalette, space, radii, shadows, z } from './tokens';
+import { fontFamily, type } from './typography';
 
-const ThemeContext = createContext<Theme>(theme);
+export type ThemeMode = 'dark' | 'light';
+
+export interface Theme {
+  palette: typeof darkPalette;
+  space: typeof space;
+  radii: typeof radii;
+  shadows: typeof shadows;
+  z: typeof z;
+  fontFamily: typeof fontFamily;
+  type: typeof type;
+  mode: ThemeMode;
+  setMode: (m: ThemeMode) => void;
+  toggleMode: () => void;
+}
+
+const base = { space, radii, shadows, z, fontFamily, type };
+
+const ThemeContext = createContext<Theme>({
+  ...base,
+  palette: darkPalette,
+  mode: 'dark',
+  setMode: () => {},
+  toggleMode: () => {},
+});
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
+  const [mode, setMode] = useState<ThemeMode>('dark');
+  const toggleMode = useCallback(() => setMode((m) => (m === 'dark' ? 'light' : 'dark')), []);
+
+  const value = useMemo<Theme>(
+    () => ({
+      ...base,
+      palette: mode === 'dark' ? darkPalette : lightPalette,
+      mode,
+      setMode,
+      toggleMode,
+    }),
+    [mode, toggleMode],
+  );
+
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme(): Theme {

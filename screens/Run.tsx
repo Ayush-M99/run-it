@@ -32,7 +32,7 @@ const IS_WEB = Platform.OS === 'web';
 export default function Run({ navigation }: any) {
   const { session } = useAuth();
   const preview = isPreview(session);
-  const { palette } = useTheme();
+  const { palette, mode } = useTheme();
   const [active, setActive] = useState(false);
   const [busy, setBusy] = useState(false);
   const [, setTick] = useState(0);
@@ -297,6 +297,7 @@ export default function Run({ navigation }: any) {
 
       <TerritoryMap
         style={styles.map}
+        theme={mode}
         center={IS_WEB ? (lastPoint ?? PREVIEW_MAP_CENTER) : undefined}
         zoom={15}
         followUser={!IS_WEB}

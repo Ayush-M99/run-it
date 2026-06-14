@@ -5,7 +5,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
 import { AuthProvider, useAuth } from './lib/auth';
-import { ThemeProvider, useAppFonts, palette as P } from './lib/ui';
+import { ThemeProvider, useAppFonts, useTheme } from './lib/ui';
 import SignIn from './screens/SignIn';
 import MapHome from './screens/MapHome';
 import Run from './screens/Run';
@@ -31,33 +31,35 @@ type Tabs = { Map: undefined; Run: undefined; Profile: undefined };
 const Stack = createNativeStackNavigator<RootStack>();
 const Tab = createBottomTabNavigator<Tabs>();
 
-const navTheme = {
-  ...DefaultTheme,
-  dark: true,
-  // React Navigation v7 reads theme.fonts.{regular,medium,bold,heavy} — keep its
-  // defaults so headers/tabs don't crash; our screens set fonts directly.
-  fonts: DefaultTheme.fonts,
-  colors: {
-    ...DefaultTheme.colors,
-    background: P.bg,
-    card: P.surface,
-    text: P.text,
-    border: P.line,
-    primary: P.rose,
-    notification: P.rose,
-  },
-};
+function useNavTheme() {
+  const { palette, mode } = useTheme();
+  return {
+    ...DefaultTheme,
+    dark: mode === 'dark',
+    fonts: DefaultTheme.fonts,
+    colors: {
+      ...DefaultTheme.colors,
+      background: palette.bg,
+      card: palette.surface,
+      text: palette.text,
+      border: palette.line,
+      primary: palette.rose,
+      notification: palette.rose,
+    },
+  };
+}
 
 function TabsNav({ navigation }: any) {
+  const { palette } = useTheme();
   return (
     <Tab.Navigator
       screenOptions={{
-        headerStyle: { backgroundColor: P.surface },
-        headerTintColor: P.text,
+        headerStyle: { backgroundColor: palette.surface },
+        headerTintColor: palette.text,
         headerTitleStyle: { fontFamily: 'SpaceGrotesk-Bold', fontSize: 20 },
-        tabBarStyle: { backgroundColor: P.bgElev, borderTopColor: P.line },
-        tabBarActiveTintColor: P.rose,
-        tabBarInactiveTintColor: P.muted,
+        tabBarStyle: { backgroundColor: palette.bgElev, borderTopColor: palette.line },
+        tabBarActiveTintColor: palette.rose,
+        tabBarInactiveTintColor: palette.muted,
         tabBarLabelStyle: { fontFamily: 'Inter', fontSize: 11 },
       }}
     >
@@ -76,8 +78,8 @@ function TabsNav({ navigation }: any) {
         component={Profile}
         options={{
           title: 'Profile',
-          headerStyle: { backgroundColor: P.bg },
-          headerTintColor: P.text,
+          headerStyle: { backgroundColor: palette.bg },
+          headerTintColor: palette.text,
         }}
       />
     </Tab.Navigator>
@@ -86,27 +88,26 @@ function TabsNav({ navigation }: any) {
 
 function Gate() {
   const { session, loading } = useAuth();
+  const { palette } = useTheme();
+  const navTheme = useNavTheme();
   const [fontsLoaded, fontsError] = useAppFonts();
 
   if (loading || (!fontsLoaded && !fontsError)) {
     return (
-      <View style={[styles.center, { backgroundColor: P.bg }]}>
-        <ActivityIndicator color={P.rose} />
+      <View style={[styles.center, { backgroundColor: palette.bg }]}>
+        <ActivityIndicator color={palette.rose} />
       </View>
     );
   }
 
   if (!session) return <SignIn />;
 
-  // Web and native share one navigation tree. Preview sessions read mock data
-  // inside each screen (see lib/preview.ts), so every screen is reachable and
-  // populated regardless of platform or whether a backend is connected.
   return (
     <NavigationContainer theme={navTheme}>
       <Stack.Navigator
         screenOptions={{
-          headerStyle: { backgroundColor: P.surface },
-          headerTintColor: P.text,
+          headerStyle: { backgroundColor: palette.surface },
+          headerTintColor: palette.text,
           headerTitleStyle: { fontFamily: 'SpaceGrotesk-Bold', fontSize: 19 },
         }}
       >
@@ -133,12 +134,20 @@ function LeaderboardScreen({ route }: any) {
 // On web, present the app inside a centred phone-width frame so the demo reads as
 // a mobile product rather than a stretched full-bleed page. No-op on device.
 function AppFrame({ children }: { children: React.ReactNode }) {
+  const { palette } = useTheme();
   if (Platform.OS !== 'web') return <>{children}</>;
   return (
     <View style={styles.webPage}>
-      <View style={styles.webFrame}>{children}</View>
+      <View style={[styles.webFrame, { backgroundColor: palette.bg, borderColor: palette.line }]}>
+        {children}
+      </View>
     </View>
   );
+}
+
+function ThemedStatusBar() {
+  const { mode } = useTheme();
+  return <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />;
 }
 
 export default function App() {
@@ -148,7 +157,7 @@ export default function App() {
         <AppFrame>
           <Gate />
         </AppFrame>
-        <StatusBar style="light" />
+        <ThemedStatusBar />
       </AuthProvider>
     </ThemeProvider>
   );
@@ -165,10 +174,8 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     maxWidth: 460,
-    backgroundColor: P.bg,
     borderLeftWidth: 1,
     borderRightWidth: 1,
-    borderColor: P.line,
     overflow: 'hidden',
   },
 });
