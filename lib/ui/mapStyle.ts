@@ -1,14 +1,28 @@
-// Keyless basemap. OpenFreeMap serves free MapLibre vector tiles with no API
-// key, no signup, and no usage caps — so nothing secret ever lands in the repo.
-// "liberty" is a balanced general-purpose style that reads well under our
-// parchment UI chrome. If you ever need guaranteed uptime / high volume, see the
-// self-host note in README.md (swap this one URL for your own endpoint).
-export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
+// Keyless basemaps. CARTO's standard basemap tiles are free with attribution —
+// no API key, nothing secret in the repo. Web uses Leaflet with these raster
+// tiles; native uses MapLibre with the raster style built below.
+export const CARTO_DARK_TILES = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+export const CARTO_LIGHT_TILES =
+  'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
 
-// OpenStreetMap data licence requires visible attribution. The map components
-// keep the built-in attribution control enabled; this constant is for any place
-// we render attribution ourselves (e.g. the keyless preview fallback).
-export const MAP_ATTRIBUTION = '© OpenStreetMap contributors';
+export const MAP_ATTRIBUTION = '© OpenStreetMap © CARTO';
 
-// Reasonable default view when no region data is available yet (lower Manhattan).
-export const MAP_FALLBACK_CENTER: [number, number] = [-74.006, 40.7128];
+// Default view (lower Manhattan) when no region data is available yet.
+export const MAP_FALLBACK_CENTER: [number, number] = [-73.995, 40.728];
+export const MAP_DEFAULT_ZOOM = 13.2;
+
+// MapLibre (native) raster style backed by the same CARTO tiles. MapLibre has no
+// {s} subdomain token, so we expand the four CDN subdomains explicitly.
+export function cartoRasterStyle(theme: 'dark' | 'light' = 'dark') {
+  const path = theme === 'dark' ? 'dark_all' : 'rastertiles/voyager';
+  const tiles = ['a', 'b', 'c', 'd'].map(
+    (s) => `https://${s}.basemaps.cartocdn.com/${path}/{z}/{x}/{y}.png`,
+  );
+  return {
+    version: 8,
+    sources: {
+      carto: { type: 'raster', tiles, tileSize: 256, attribution: MAP_ATTRIBUTION },
+    },
+    layers: [{ id: 'carto-base', type: 'raster', source: 'carto' }],
+  } as unknown as string;
+}

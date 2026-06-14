@@ -2,9 +2,9 @@
 
 Territory-based running game. You run in real life → your distance inside each neighborhood polygon converts to points → at midnight the top scorer "wins" the region for that day. Built as a 5–10 day MVP to demo GPS tracking, real geospatial logic in PostGIS, realtime leaderboards, and a board-game map UI.
 
-**Stack:** Expo dev-build · React Native (+ react-native-web) · Supabase (Postgres + PostGIS + pg_cron + Realtime) · **MapLibre + OpenFreeMap (no API key)** · expo-location (background) · TypeScript end-to-end.
+**Stack:** Expo dev-build · React Native (+ react-native-web) · Supabase (Postgres + PostGIS + pg_cron + Realtime) · **Leaflet / MapLibre + CARTO basemaps (no API key)** · Space Grotesk + Inter · expo-location (background) · TypeScript end-to-end.
 
-**Maps need no token.** The map stack is [MapLibre](https://maplibre.org) with free [OpenFreeMap](https://openfreemap.org) vector tiles — no Mapbox account, no API key, nothing secret in the repo. Native uses `@maplibre/maplibre-react-native`; web uses `maplibre-gl`, both behind one `<TerritoryMap>` component.
+**Dark, map-first UI — no map token.** The map is the hero: a real basemap with glossy colored pins for each region's leader. Web renders it with **Leaflet** + free **CARTO** raster tiles (`dark_all`); native uses **MapLibre** with the same CARTO tiles — both keyless, nothing secret in the repo, both behind one `<TerritoryMap>` component ([lib/ui/components/TerritoryMap.tsx](lib/ui/components/TerritoryMap.tsx) / `.web.tsx`). The theme is documented in [DESIGN.md](DESIGN.md).
 
 **Try it in a browser, no setup.** `npm run web` → click **"Preview app UI"** on the sign-in screen for a fully clickable tour (map, run→summary, leaderboard, profile) backed by mock data — no backend or account required.
 
@@ -126,7 +126,7 @@ On the sign-in screen click **"Preview app UI"** — a fully clickable tour (ter
 
 ### 1. External accounts
 
-**Maps** — none. MapLibre + OpenFreeMap is keyless; there is nothing to create, set, or keep secret. (If you ever need guaranteed uptime / high volume, self-host tiles or swap a provider — see [Self-hosting the basemap](#self-hosting-the-basemap).)
+**Maps** — none. Leaflet/MapLibre + CARTO basemaps are keyless; there is nothing to create, set, or keep secret. (CARTO's standard basemaps are free with attribution; for very high volume see [Self-hosting the basemap](#self-hosting-the-basemap).)
 
 **Supabase** — https://supabase.com (free)
 
@@ -187,7 +187,7 @@ Background GPS, the foreground-service notification, and the share-sheet are dev
 
 ### Self-hosting the basemap
 
-OpenFreeMap's public endpoint (`https://tiles.openfreemap.org/styles/liberty`, set in [lib/ui/mapStyle.ts](lib/ui/mapStyle.ts)) is free for any use with no key. It's community-hosted, so for guaranteed uptime / high volume either [self-host OpenFreeMap](https://openfreemap.org/quickstart/) or point `MAP_STYLE_URL` at another MapLibre style (e.g. a MapTiler key-scoped URL). One constant, one swap.
+The basemap tiles come from [CARTO](https://carto.com/basemaps) (`dark_all` / `voyager`), set in [lib/ui/mapStyle.ts](lib/ui/mapStyle.ts). They're free with attribution and need no key. For very high volume, swap `CARTO_DARK_TILES` for another `{z}/{x}/{y}` raster source — [OpenFreeMap](https://openfreemap.org), a self-hosted tileserver, or a MapTiler key-scoped URL. One constant, one swap; the rest of the app is unchanged.
 
 ---
 

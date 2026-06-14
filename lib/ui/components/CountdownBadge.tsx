@@ -33,17 +33,17 @@ export default function CountdownBadge() {
       style={[
         styles.badge,
         {
-          backgroundColor: urgent ? 'rgba(232,64,64,0.12)' : palette.landFill,
-          borderColor: urgent ? palette.red : palette.landEdge,
+          backgroundColor: urgent ? 'rgba(255,92,122,0.14)' : palette.surfaceAlt,
+          borderColor: urgent ? palette.red : palette.line,
           borderRadius: radii.pill,
         },
       ]}
     >
-      <Text style={[styles.label, { color: palette.parchmentMid }]}>Resets in</Text>
+      <Text style={[styles.label, { color: palette.muted }]}>Resets in</Text>
       <Text
         style={[
           styles.time,
-          { fontFamily: 'BebasNeue', color: urgent ? palette.red : palette.parchmentInk },
+          { fontFamily: 'SpaceGrotesk-Bold', color: urgent ? palette.red : palette.text },
         ]}
       >
         {fmt(remaining)}

@@ -307,16 +307,13 @@ export default function Run({ navigation }: any) {
 
       {/* HUD */}
       <View
-        style={[
-          styles.hudContainer,
-          { backgroundColor: palette.cream, borderColor: palette.landEdge },
-        ]}
+        style={[styles.hudContainer, { backgroundColor: palette.glass, borderColor: palette.line }]}
       >
         <View style={styles.statRow}>
           <HudStat label="Distance" value={`${(distance / 1000).toFixed(2)}`} suffix=" KM" />
-          <View style={[styles.divider, { backgroundColor: palette.landEdge }]} />
+          <View style={[styles.divider, { backgroundColor: palette.line }]} />
           <HudStat label="Time" value={fmtTime(elapsedMs)} />
-          <View style={[styles.divider, { backgroundColor: palette.landEdge }]} />
+          <View style={[styles.divider, { backgroundColor: palette.line }]} />
           <HudStat label="Points" value={`${Math.floor(distance / 10)}`} />
         </View>
 
@@ -342,10 +339,10 @@ function HudStat({ label, value, suffix = '' }: { label: string; value: string; 
   const { palette } = useTheme();
   return (
     <View style={styles.stat}>
-      <BebasNumber value={value} suffix={suffix} size="badge" style={{ color: palette.ink }} />
+      <BebasNumber value={value} suffix={suffix} size="badge" style={{ color: palette.text }} />
       <Text
         style={{
-          color: palette.parchmentMid,
+          color: palette.muted,
           fontSize: 10,
           fontFamily: 'Inter',
           letterSpacing: 1,

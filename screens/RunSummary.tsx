@@ -119,7 +119,7 @@ export default function RunSummary({ route, navigation }: RunSummaryProps) {
   const durationStr = fmtTime(durationMs);
 
   return (
-    <View style={[styles.root, { backgroundColor: palette.parchment }]}>
+    <View style={[styles.root, { backgroundColor: palette.bg }]}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <TouchableOpacity
           onPress={() => navigation.goBack()}
@@ -128,25 +128,23 @@ export default function RunSummary({ route, navigation }: RunSummaryProps) {
           accessibilityRole="button"
           accessibilityLabel="Close run summary"
         >
-          <Text style={[styles.closeText, { color: palette.parchmentMid, fontFamily: 'Inter' }]}>
-            ✕
-          </Text>
+          <Text style={[styles.closeText, { color: palette.muted, fontFamily: 'Inter' }]}>✕</Text>
         </TouchableOpacity>
 
-        <Text style={[styles.kicker, { color: palette.parchmentMid }]}>Run complete</Text>
-        <Text style={[styles.hero, { color: palette.ink, fontFamily: 'BebasNeue' }]}>
+        <Text style={[styles.kicker, { color: palette.muted }]}>Run complete</Text>
+        <Text style={[styles.hero, { color: palette.text, fontFamily: 'SpaceGrotesk-Bold' }]}>
           RUN COMPLETE
         </Text>
 
         {/* route card — animated draw on parchment */}
         <Surface tilt={-1} style={{ marginBottom: 20 }}>
-          <View style={[styles.mapContainer, { backgroundColor: palette.landFill }]}>
+          <View style={[styles.mapContainer, { backgroundColor: palette.surfaceAlt }]}>
             {svgPoints ? (
               <Svg width={MAP_W} height={MAP_H} viewBox={`0 0 ${MAP_W} ${MAP_H}`}>
                 <AnimatedPolyline
                   points={svgPoints}
                   fill="none"
-                  stroke={palette.blue}
+                  stroke={palette.rose}
                   strokeWidth={3.5}
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -155,7 +153,7 @@ export default function RunSummary({ route, navigation }: RunSummaryProps) {
                 />
               </Svg>
             ) : (
-              <Text style={[styles.noRoute, { color: palette.parchmentMid }]}>
+              <Text style={[styles.noRoute, { color: palette.muted }]}>
                 Route too short to draw.
               </Text>
             )}
@@ -164,24 +162,24 @@ export default function RunSummary({ route, navigation }: RunSummaryProps) {
 
         {/* big stats */}
         <View style={styles.statsRow}>
-          <StatBlock label="Distance" value={distKm} suffix=" KM" color={palette.ink} animate />
+          <StatBlock label="Distance" value={distKm} suffix=" KM" color={palette.text} animate />
           <View style={[styles.statDivider, { backgroundColor: palette.landEdge }]} />
-          <StatBlock label="Time" value={durationStr} color={palette.ink} />
+          <StatBlock label="Time" value={durationStr} color={palette.text} />
         </View>
 
         {/* points + coins */}
         <View
           style={[
             styles.pointsBlock,
-            { backgroundColor: palette.landFill, borderRadius: radii.lg },
+            { backgroundColor: palette.surfaceAlt, borderRadius: radii.lg },
           ]}
         >
-          <Text style={[styles.pointsLabel, { color: palette.parchmentMid }]}>Points earned</Text>
-          <BebasNumber value={points} animate size="score" style={{ color: palette.blue }} />
+          <Text style={[styles.pointsLabel, { color: palette.muted }]}>Points earned</Text>
+          <BebasNumber value={points} animate size="score" style={{ color: palette.blueText }} />
           <CoinRow points={points} animate style={{ marginTop: 8 }} />
         </View>
 
-        <Text style={[styles.gpsNote, { color: palette.parchmentMid }]}>
+        <Text style={[styles.gpsNote, { color: palette.muted }]}>
           {pointCount} GPS points recorded
         </Text>
 
@@ -199,17 +197,19 @@ export default function RunSummary({ route, navigation }: RunSummaryProps) {
 
       {/* off-screen share card — outside ScrollView so view-shot captures it */}
       <ViewShot ref={shareRef} style={styles.shareCard} options={{ format: 'png', quality: 1 }}>
-        <View style={[styles.shareInner, { backgroundColor: palette.cream }]}>
-          <Text style={[styles.shareWordmark, { color: palette.ink, fontFamily: 'BebasNeue' }]}>
+        <View style={[styles.shareInner, { backgroundColor: palette.surface }]}>
+          <Text
+            style={[styles.shareWordmark, { color: palette.text, fontFamily: 'SpaceGrotesk-Bold' }]}
+          >
             RUN-IT
           </Text>
-          <View style={[styles.shareMap, { backgroundColor: palette.landFill }]}>
+          <View style={[styles.shareMap, { backgroundColor: palette.surfaceAlt }]}>
             {shareSvgPoints ? (
               <Svg width={288} height={170} viewBox="0 0 288 170">
                 <Polyline
                   points={shareSvgPoints}
                   fill="none"
-                  stroke={palette.blue}
+                  stroke={palette.rose}
                   strokeWidth={4}
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -217,7 +217,9 @@ export default function RunSummary({ route, navigation }: RunSummaryProps) {
               </Svg>
             ) : null}
           </View>
-          <Text style={[styles.shareDistance, { color: palette.ink, fontFamily: 'BebasNeue' }]}>
+          <Text
+            style={[styles.shareDistance, { color: palette.text, fontFamily: 'SpaceGrotesk-Bold' }]}
+          >
             {distKm} KM · {durationStr} · {points} PTS
           </Text>
         </View>
@@ -243,7 +245,7 @@ function StatBlock({
   return (
     <View style={styles.statBlock}>
       <BebasNumber value={value} suffix={suffix} animate={animate} size="title" style={{ color }} />
-      <Text style={[styles.statLabel, { color: palette.parchmentMid }]}>{label.toUpperCase()}</Text>
+      <Text style={[styles.statLabel, { color: palette.muted }]}>{label.toUpperCase()}</Text>
     </View>
   );
 }
@@ -263,7 +265,7 @@ const styles = StyleSheet.create({
   closeBtn: { alignSelf: 'flex-end', padding: 8, marginBottom: 8 },
   closeText: { fontSize: 20 },
   kicker: { fontSize: 11, fontFamily: 'Inter', textTransform: 'uppercase', letterSpacing: 1.5 },
-  hero: { fontSize: 48, letterSpacing: 2, marginBottom: 20, marginTop: 4 },
+  hero: { fontSize: 40, letterSpacing: -0.5, marginBottom: 20, marginTop: 4 },
   mapContainer: {
     width: MAP_W,
     height: MAP_H,

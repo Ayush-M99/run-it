@@ -20,8 +20,8 @@ export default function PrimaryButton({
   style,
 }: PrimaryButtonProps) {
   const { palette, radii } = useTheme();
-  const bg = danger ? palette.red : palette.yellow;
-  const fg = danger ? palette.white : palette.ink;
+  const bg = danger ? palette.red : palette.blue;
+  const fg = palette.white;
 
   return (
     <TouchableOpacity
@@ -40,13 +40,13 @@ export default function PrimaryButton({
       {loading ? (
         <ActivityIndicator color={fg} />
       ) : (
-        <Text style={[styles.label, { color: fg }]}>{label.toUpperCase()}</Text>
+        <Text style={[styles.label, { color: fg }]}>{label}</Text>
       )}
     </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
-  btn: { paddingVertical: 16, paddingHorizontal: 24, alignItems: 'center' },
-  label: { fontFamily: 'BebasNeue', fontSize: 20, letterSpacing: 1.5 },
+  btn: { paddingVertical: 15, paddingHorizontal: 24, alignItems: 'center' },
+  label: { fontFamily: 'SpaceGrotesk-Bold', fontSize: 16, letterSpacing: 0.2 },
 });

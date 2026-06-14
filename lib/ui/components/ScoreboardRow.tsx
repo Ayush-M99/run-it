@@ -40,7 +40,7 @@ export default function ScoreboardRow({
   }, [flash, bgOpacity]);
 
   const flashStyle = useAnimatedStyle(() => ({
-    backgroundColor: `rgba(245,200,66,${bgOpacity.value * 0.25})`,
+    backgroundColor: `rgba(255,216,74,${bgOpacity.value * 0.22})`,
   }));
 
   return (
@@ -48,34 +48,34 @@ export default function ScoreboardRow({
       style={[
         styles.row,
         {
-          borderBottomColor: palette.landEdge,
-          backgroundColor: isMe ? 'rgba(255,216,74,0.08)' : undefined,
+          borderBottomColor: palette.line,
+          backgroundColor: isMe ? 'rgba(255,216,74,0.10)' : undefined,
         },
         flashStyle,
       ]}
     >
       <View
-        style={[styles.rankChip, { backgroundColor: palette.landFill, borderRadius: radii.xs }]}
+        style={[styles.rankChip, { backgroundColor: palette.surfaceAlt, borderRadius: radii.xs }]}
       >
         <Text
           style={[
             styles.rankText,
-            { color: rank <= 3 ? palette.yellow : palette.parchmentMid, fontFamily: 'BebasNeue' },
+            { color: rank <= 3 ? palette.gold : palette.muted, fontFamily: 'SpaceGrotesk-Bold' },
           ]}
         >
           {String(rank).padStart(2, '0')}
         </Text>
       </View>
       <PlayerToken userId={userId} label={displayName} size="sm" pulse={isMe} />
-      <Text style={[styles.name, { color: palette.ink }]} numberOfLines={1}>
+      <Text style={[styles.name, { color: palette.text }]} numberOfLines={1}>
         {displayName}
         {isMe ? ' (you)' : ''}
       </Text>
       <View style={{ alignItems: 'flex-end' }}>
-        <Text style={[styles.points, { color: palette.blue, fontFamily: 'BebasNeue' }]}>
+        <Text style={[styles.points, { color: palette.blueText, fontFamily: 'SpaceGrotesk-Bold' }]}>
           {points}
         </Text>
-        <Text style={[styles.dist, { color: palette.parchmentMid }]}>
+        <Text style={[styles.dist, { color: palette.muted }]}>
           {(distanceM / 1000).toFixed(2)} km
         </Text>
       </View>

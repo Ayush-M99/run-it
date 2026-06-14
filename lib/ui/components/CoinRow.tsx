@@ -36,8 +36,8 @@ function Coin({ index, filled, animate }: { index: number; filled: boolean; anim
       style={[
         styles.coin,
         {
-          backgroundColor: filled ? palette.yellow : 'rgba(26,26,46,0.15)',
-          opacity: filled ? 1 : 0.5,
+          backgroundColor: filled ? palette.gold : 'rgba(255,255,255,0.14)',
+          opacity: filled ? 1 : 0.6,
         },
         animStyle,
       ]}

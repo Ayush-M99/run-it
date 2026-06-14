@@ -33,18 +33,18 @@ const Tab = createBottomTabNavigator<Tabs>();
 
 const navTheme = {
   ...DefaultTheme,
-  dark: false,
+  dark: true,
   // React Navigation v7 reads theme.fonts.{regular,medium,bold,heavy} — keep its
-  // defaults so headers/tabs don't crash; our screens set BebasNeue/Inter directly.
+  // defaults so headers/tabs don't crash; our screens set fonts directly.
   fonts: DefaultTheme.fonts,
   colors: {
     ...DefaultTheme.colors,
-    background: P.parchment,
-    card: P.ink,
-    text: P.cream,
-    border: P.landEdge,
-    primary: P.yellow,
-    notification: P.red,
+    background: P.bg,
+    card: P.surface,
+    text: P.text,
+    border: P.line,
+    primary: P.rose,
+    notification: P.rose,
   },
 };
 
@@ -52,12 +52,12 @@ function TabsNav({ navigation }: any) {
   return (
     <Tab.Navigator
       screenOptions={{
-        headerStyle: { backgroundColor: P.ink },
-        headerTintColor: P.cream,
-        headerTitleStyle: { fontFamily: 'BebasNeue', fontSize: 22 },
-        tabBarStyle: { backgroundColor: P.ink, borderTopColor: P.landEdge },
-        tabBarActiveTintColor: P.yellow,
-        tabBarInactiveTintColor: P.dim,
+        headerStyle: { backgroundColor: P.surface },
+        headerTintColor: P.text,
+        headerTitleStyle: { fontFamily: 'SpaceGrotesk-Bold', fontSize: 20 },
+        tabBarStyle: { backgroundColor: P.bgElev, borderTopColor: P.line },
+        tabBarActiveTintColor: P.rose,
+        tabBarInactiveTintColor: P.muted,
         tabBarLabelStyle: { fontFamily: 'Inter', fontSize: 11 },
       }}
     >
@@ -76,8 +76,8 @@ function TabsNav({ navigation }: any) {
         component={Profile}
         options={{
           title: 'Profile',
-          headerStyle: { backgroundColor: P.parchment },
-          headerTintColor: P.ink,
+          headerStyle: { backgroundColor: P.bg },
+          headerTintColor: P.text,
         }}
       />
     </Tab.Navigator>
@@ -90,8 +90,8 @@ function Gate() {
 
   if (loading || (!fontsLoaded && !fontsError)) {
     return (
-      <View style={[styles.center, { backgroundColor: P.parchment }]}>
-        <ActivityIndicator color={P.ink} />
+      <View style={[styles.center, { backgroundColor: P.bg }]}>
+        <ActivityIndicator color={P.rose} />
       </View>
     );
   }
@@ -105,9 +105,9 @@ function Gate() {
     <NavigationContainer theme={navTheme}>
       <Stack.Navigator
         screenOptions={{
-          headerStyle: { backgroundColor: P.ink },
-          headerTintColor: P.cream,
-          headerTitleStyle: { fontFamily: 'BebasNeue', fontSize: 20 },
+          headerStyle: { backgroundColor: P.surface },
+          headerTintColor: P.text,
+          headerTitleStyle: { fontFamily: 'SpaceGrotesk-Bold', fontSize: 19 },
         }}
       >
         <Stack.Screen name="Tabs" component={TabsNav} options={{ headerShown: false }} />
@@ -159,16 +159,16 @@ const styles = StyleSheet.create({
   webPage: {
     flex: 1,
     alignItems: 'center',
-    backgroundColor: P.landEdge,
+    backgroundColor: '#05070C',
   },
   webFrame: {
     flex: 1,
     width: '100%',
     maxWidth: 460,
-    backgroundColor: P.parchment,
+    backgroundColor: P.bg,
     borderLeftWidth: 1,
     borderRightWidth: 1,
-    borderColor: P.parchmentMid,
+    borderColor: P.line,
     overflow: 'hidden',
   },
 });

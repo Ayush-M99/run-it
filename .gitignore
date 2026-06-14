@@ -44,3 +44,6 @@ data/regions.geojson
 # generated native folders
 /ios
 /android
+
+# local design comps / verification screenshots (dev artifacts)
+screenshots/

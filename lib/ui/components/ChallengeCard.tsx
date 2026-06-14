@@ -63,8 +63,8 @@ export default function ChallengeCard({
         style={[
           styles.card,
           {
-            backgroundColor: palette.cream,
-            borderColor: palette.landEdge,
+            backgroundColor: palette.glass,
+            borderColor: palette.line,
             borderTopLeftRadius: radii.xl,
             borderTopRightRadius: radii.xl,
             ...shadows.lift,
@@ -72,48 +72,51 @@ export default function ChallengeCard({
           animStyle,
         ]}
       >
-        <View style={[styles.handle, { backgroundColor: palette.landEdge }]} />
+        <View style={[styles.handle, { backgroundColor: palette.lineStrong }]} />
 
         <View style={styles.header}>
           {ownerUserId && <PlayerToken userId={ownerUserId} label={ownerName} size="sm" />}
           <View style={{ flex: 1 }}>
-            <Text style={[styles.category, { color: palette.blue }]}>Territory</Text>
-            <Text style={[styles.regionName, { color: palette.ink }]}>{regionName}</Text>
+            <Text style={[styles.category, { color: palette.rose }]}>Territory</Text>
+            <Text style={[styles.regionName, { color: palette.text }]}>{regionName}</Text>
           </View>
         </View>
 
         {ownerUserId && (
           <View
-            style={[styles.statRow, { backgroundColor: palette.landFill, borderRadius: radii.md }]}
+            style={[
+              styles.statRow,
+              { backgroundColor: palette.surfaceAlt, borderRadius: radii.md },
+            ]}
           >
-            <StatChip label="Leader" value={ownerName ?? 'Runner'} color={palette.parchmentInk} />
+            <StatChip label="Leader" value={ownerName ?? 'Runner'} color={palette.text} />
             {points != null && (
-              <StatChip label="Points" value={String(points)} color={palette.blue} />
+              <StatChip label="Points" value={String(points)} color={palette.blueText} />
             )}
             {distanceKm != null && (
               <StatChip
                 label="Distance"
                 value={`${distanceKm.toFixed(1)} km`}
-                color={palette.parchmentInk}
+                color={palette.text}
               />
             )}
           </View>
         )}
 
         {!ownerUserId && (
-          <Text style={[styles.unclaimed, { color: palette.parchmentMid }]}>
+          <Text style={[styles.unclaimed, { color: palette.muted }]}>
             No one has claimed this territory yet. Be the first!
           </Text>
         )}
 
         <TouchableOpacity
-          style={[styles.primaryBtn, { backgroundColor: palette.yellow, borderRadius: radii.md }]}
+          style={[styles.primaryBtn, { backgroundColor: palette.blue, borderRadius: radii.md }]}
           onPress={onOpenLeaderboard}
           activeOpacity={0.85}
           accessibilityRole="button"
           accessibilityLabel={`Open ${regionName} leaderboard`}
         >
-          <Text style={[styles.primaryBtnText, { color: palette.ink }]}>Open leaderboard</Text>
+          <Text style={[styles.primaryBtnText, { color: palette.white }]}>Open leaderboard</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -123,7 +126,7 @@ export default function ChallengeCard({
           accessibilityRole="button"
           accessibilityLabel="Dismiss"
         >
-          <Text style={[styles.dismissText, { color: palette.parchmentMid }]}>Dismiss</Text>
+          <Text style={[styles.dismissText, { color: palette.muted }]}>Dismiss</Text>
         </TouchableOpacity>
       </Animated.View>
     </>
@@ -134,7 +137,7 @@ function StatChip({ label, value, color }: { label: string; value: string; color
   const { palette } = useTheme();
   return (
     <View style={styles.chip}>
-      <Text style={[styles.chipLabel, { color: palette.parchmentMid }]}>{label}</Text>
+      <Text style={[styles.chipLabel, { color: palette.muted }]}>{label}</Text>
       <Text style={[styles.chipValue, { color }]}>{value}</Text>
     </View>
   );
@@ -143,7 +146,7 @@ function StatChip({ label, value, color }: { label: string; value: string; color
 const styles = StyleSheet.create({
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(26,26,46,0.3)',
+    backgroundColor: 'rgba(4,6,11,0.55)',
   },
   card: {
     position: 'absolute',
@@ -175,9 +178,9 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   regionName: {
-    fontFamily: 'BebasNeue',
-    fontSize: 28,
-    letterSpacing: 1,
+    fontFamily: 'SpaceGrotesk-Bold',
+    fontSize: 24,
+    letterSpacing: -0.3,
   },
   statRow: {
     flexDirection: 'row',

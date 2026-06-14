@@ -16,7 +16,7 @@ export default function Surface({ children, style, tilt = 0, elevated = false }:
     <View
       style={[
         styles.outer,
-        { borderRadius: radii.lg, borderColor: palette.landEdge },
+        { borderRadius: radii.lg, borderColor: palette.line },
         elevated ? shadows.lift : shadows.card,
         tilt ? { transform: [{ rotate: `${tilt}deg` }] } : undefined,
         style,
@@ -26,9 +26,9 @@ export default function Surface({ children, style, tilt = 0, elevated = false }:
         style={[
           styles.inner,
           {
-            backgroundColor: palette.cream,
+            backgroundColor: palette.surface,
             borderRadius: radii.lg - 1,
-            borderColor: palette.landFill,
+            borderColor: palette.line,
           },
         ]}
       >

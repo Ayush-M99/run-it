@@ -29,9 +29,11 @@ export default function SignIn() {
       style={styles.root}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <Text style={styles.wordmark}>RUN-IT</Text>
+      <Text style={styles.wordmark}>
+        RUN<Text style={{ color: P.rose }}>·</Text>IT
+      </Text>
       <Text style={styles.subtitle}>
-        {mode === 'in' ? 'Sign in to claim regions' : 'Create your account'}
+        {mode === 'in' ? 'Sign in to claim the city' : 'Create your account'}
       </Text>
 
       {mode === 'up' && (
@@ -86,25 +88,25 @@ export default function SignIn() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: P.parchment, padding: 28, justifyContent: 'center' },
+  root: { flex: 1, backgroundColor: P.bg, padding: 28, justifyContent: 'center' },
   wordmark: {
-    fontFamily: 'BebasNeue',
-    color: P.ink,
-    fontSize: 56,
-    letterSpacing: 4,
-    marginBottom: 4,
+    fontFamily: 'SpaceGrotesk-Bold',
+    color: P.white,
+    fontSize: 52,
+    letterSpacing: -1,
+    marginBottom: 6,
   },
-  subtitle: { fontFamily: 'Inter', color: P.parchmentMid, fontSize: 15, marginBottom: 32 },
+  subtitle: { fontFamily: 'Inter', color: P.muted, fontSize: 15, marginBottom: 32 },
   input: {
-    backgroundColor: P.landFill,
-    color: P.parchmentInk,
-    borderRadius: 10,
-    padding: 14,
+    backgroundColor: P.surface,
+    color: P.text,
+    borderRadius: 12,
+    padding: 15,
     marginBottom: 12,
     fontSize: 16,
     fontFamily: 'Inter',
-    borderWidth: 1.5,
-    borderColor: P.landEdge,
+    borderWidth: 1,
+    borderColor: P.line,
   },
   err: { fontFamily: 'Inter', color: P.red, marginBottom: 8, fontSize: 13 },
 });

@@ -1,45 +1,67 @@
-// Native (iOS/Android) territory map — MapLibre + OpenFreeMap, no API key.
-// The web build resolves TerritoryMap.web.tsx instead (Metro platform suffix),
-// so @maplibre/maplibre-react-native is never bundled for web.
+// Native (iOS/Android) territory map — MapLibre + CARTO dark raster tiles, no key.
+// The web build resolves TerritoryMap.web.tsx (Leaflet) instead.
 //
-// One component serves both map screens:
-//   • MapHome → pass `regions` (FeatureCollection w/ fillColor/isMine/regionId/name) + onRegionPress
-//   • Run     → pass `routeLine` (LineString) + followUser/showUser
+// One component, two screens:
+//   • MapHome → `markers` (leader pin per region) + optional faint `regions` underlay
+//   • Run     → `routeLine` + followUser/showUser
 import React from 'react';
 import type { ViewStyle } from 'react-native';
 import { Map, Camera, GeoJSONSource, Layer, UserLocation } from '@maplibre/maplibre-react-native';
-import { MAP_STYLE_URL, MAP_FALLBACK_CENTER } from '../mapStyle';
-import { useTheme } from '../ThemeProvider';
+import { cartoRasterStyle, MAP_FALLBACK_CENTER, MAP_DEFAULT_ZOOM } from '../mapStyle';
+
+export interface TerritoryMarker {
+  id: number;
+  name: string;
+  lng: number;
+  lat: number;
+  color: string;
+  initial: string;
+  sub?: string;
+  isMine?: boolean;
+}
 
 export interface TerritoryMapProps {
   style?: ViewStyle;
   center?: [number, number];
   zoom?: number;
-  /** Region polygons (MapHome). Features carry properties.fillColor / isMine / regionId / name. */
+  theme?: 'dark' | 'light';
+  /** Faint region polygons under the pins (optional). */
   regions?: GeoJSON.FeatureCollection | null;
+  /** Leader pins (the primary signal). */
+  markers?: TerritoryMarker[];
   onRegionPress?: (regionId: number, name: string) => void;
   /** Live run polyline (Run). */
   routeLine?: GeoJSON.Feature | null;
   routeColor?: string;
-  /** Camera tracks the device location (Run). */
   followUser?: boolean;
-  /** Render the blue user-location dot (Run). */
   showUser?: boolean;
+}
+
+function markersToFC(markers: TerritoryMarker[]): GeoJSON.FeatureCollection {
+  return {
+    type: 'FeatureCollection',
+    features: markers.map((m) => ({
+      type: 'Feature',
+      id: m.id,
+      properties: { regionId: m.id, name: m.name, color: m.color, isMine: !!m.isMine },
+      geometry: { type: 'Point', coordinates: [m.lng, m.lat] },
+    })),
+  };
 }
 
 export default function TerritoryMap({
   style,
   center,
-  zoom = 12,
+  zoom = MAP_DEFAULT_ZOOM,
+  theme = 'dark',
   regions,
+  markers,
   onRegionPress,
   routeLine,
   routeColor,
   followUser = false,
   showUser = false,
 }: TerritoryMapProps) {
-  const { palette } = useTheme();
-
   function handlePress(e: {
     features?: GeoJSON.Feature[];
     nativeEvent?: { features?: GeoJSON.Feature[] };
@@ -54,7 +76,7 @@ export default function TerritoryMap({
   return (
     <Map
       style={[{ flex: 1 }, style]}
-      mapStyle={MAP_STYLE_URL}
+      mapStyle={cartoRasterStyle(theme)}
       logo={false}
       attribution
       compass={false}
@@ -73,16 +95,35 @@ export default function TerritoryMap({
             type="fill"
             id="regions-fill"
             source="regions"
-            paint={{ 'fill-color': ['get', 'fillColor'], 'fill-opacity': 0.3 }}
+            paint={{ 'fill-color': ['get', 'fillColor'], 'fill-opacity': 0.14 }}
           />
           <Layer
             type="line"
             id="regions-line"
             source="regions"
+            paint={{ 'line-color': ['get', 'fillColor'], 'line-width': 1, 'line-opacity': 0.5 }}
+          />
+        </GeoJSONSource>
+      )}
+
+      {markers && markers.length > 0 && (
+        <GeoJSONSource id="markers" data={markersToFC(markers)} onPress={handlePress}>
+          <Layer
+            type="circle"
+            id="markers-ring"
+            source="markers"
+            filter={['==', ['get', 'isMine'], true]}
+            paint={{ 'circle-radius': 17, 'circle-color': '#FFD84A', 'circle-opacity': 0.25 }}
+          />
+          <Layer
+            type="circle"
+            id="markers-dot"
+            source="markers"
             paint={{
-              'line-color': ['case', ['get', 'isMine'], palette.glowGold, palette.landEdge],
-              'line-width': ['case', ['get', 'isMine'], 3, 1.5],
-              'line-opacity': 0.85,
+              'circle-radius': 9,
+              'circle-color': ['get', 'color'],
+              'circle-stroke-width': 2.5,
+              'circle-stroke-color': '#FFFFFF',
             }}
           />
         </GeoJSONSource>
@@ -94,7 +135,7 @@ export default function TerritoryMap({
             type="line"
             id="run-path-line"
             source="run-path"
-            paint={{ 'line-color': routeColor ?? palette.blue, 'line-width': 6 }}
+            paint={{ 'line-color': routeColor ?? '#FB4D7D', 'line-width': 6 }}
             layout={{ 'line-cap': 'round', 'line-join': 'round' }}
           />
         </GeoJSONSource>

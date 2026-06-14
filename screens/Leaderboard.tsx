@@ -87,21 +87,21 @@ export default function Leaderboard({
   }, [load, regionId, today, preview]);
 
   return (
-    <View style={[styles.root, { backgroundColor: palette.parchment }]}>
+    <View style={[styles.root, { backgroundColor: palette.bg }]}>
       <View style={styles.titleBlock}>
-        <Text style={[styles.kicker, { color: palette.parchmentMid }]}>Today's leaderboard</Text>
-        <Text style={[styles.title, { color: palette.ink, fontFamily: 'BebasNeue' }]}>
+        <Text style={[styles.kicker, { color: palette.muted }]}>Today's leaderboard</Text>
+        <Text style={[styles.title, { color: palette.text, fontFamily: 'SpaceGrotesk-Bold' }]}>
           {regionName}
         </Text>
       </View>
 
       {loading ? (
         <View style={styles.center}>
-          <Text style={[styles.loading, { color: palette.parchmentMid }]}>Loading…</Text>
+          <Text style={[styles.loading, { color: palette.muted }]}>Loading…</Text>
         </View>
       ) : rows.length === 0 ? (
         <View style={styles.center}>
-          <Text style={[styles.empty, { color: palette.parchmentMid }]}>
+          <Text style={[styles.empty, { color: palette.muted }]}>
             No runs in this region today. Be the first.
           </Text>
         </View>
@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   titleBlock: { padding: 20, paddingBottom: 12 },
   kicker: { fontSize: 10, fontFamily: 'Inter', textTransform: 'uppercase', letterSpacing: 1.5 },
-  title: { fontSize: 36, letterSpacing: 1, marginTop: 2 },
+  title: { fontSize: 30, letterSpacing: -0.5, marginTop: 2 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   loading: { fontFamily: 'Inter', fontSize: 14 },
   empty: { fontFamily: 'Inter', fontSize: 14, textAlign: 'center', lineHeight: 22 },

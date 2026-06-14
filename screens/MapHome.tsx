@@ -5,7 +5,8 @@ import { userColorHex } from '../lib/colors';
 import { useAuth } from '../lib/auth';
 import { useTheme } from '../lib/ui';
 import { ChallengeCard, TerritoryMap } from '../lib/ui/components';
-import { MAP_FALLBACK_CENTER } from '../lib/ui/mapStyle';
+import type { TerritoryMarker } from '../lib/ui/components';
+import { MAP_FALLBACK_CENTER, MAP_DEFAULT_ZOOM } from '../lib/ui/mapStyle';
 import {
   isPreview,
   PREVIEW_REGIONS,
@@ -22,6 +23,18 @@ type TerritoryOwner = {
   distance_m?: number;
   display_name?: string;
 };
+
+function centroid(poly: GeoJSON.Polygon): [number, number] {
+  const ring = poly.coordinates[0];
+  let x = 0,
+    y = 0;
+  for (const [lng, lat] of ring) {
+    x += lng;
+    y += lat;
+  }
+  const n = ring.length || 1;
+  return [x / n, y / n];
+}
 
 export default function MapHome({
   onRegionTap,
@@ -40,16 +53,13 @@ export default function MapHome({
   );
   const [loading, setLoading] = useState(!preview);
   const [view, setView] = useState<'today' | 'yesterday'>('today');
+  const [names, setNames] = useState<Record<string, string>>({});
 
-  // card state
   const [cardVisible, setCardVisible] = useState(false);
   const [cardRegion, setCardRegion] = useState<{ id: number; name: string } | null>(null);
 
-  // owner user_id → display_name (RPC/winners rows don't include names)
-  const [names, setNames] = useState<Record<string, string>>({});
-
   useEffect(() => {
-    if (preview) return; // mock data is seeded into state above
+    if (preview) return;
     let cancelled = false;
     (async () => {
       const { data: rs, error } = await supabase.rpc('regions_as_geojson');
@@ -84,7 +94,6 @@ export default function MapHome({
     if (preview) return;
     let cancelled = false;
     const today = new Date().toISOString().slice(0, 10);
-
     async function loadTodayLeaders() {
       const { data, error } = await supabase.rpc('current_region_leaders', { p_date: today });
       if (cancelled || error) return;
@@ -92,7 +101,6 @@ export default function MapHome({
       for (const leader of (data ?? []) as TerritoryOwner[]) byRegion[leader.region_id] = leader;
       setTodayLeaders(byRegion);
     }
-
     loadTodayLeaders();
     const channel = supabase
       .channel(`map-current-leaders:${today}`)
@@ -102,40 +110,40 @@ export default function MapHome({
         () => loadTodayLeaders(),
       )
       .subscribe();
-
     return () => {
       cancelled = true;
       supabase.removeChannel(channel);
     };
   }, [preview]);
 
-  // resolve display names for whoever currently owns regions
+  const owners = view === 'today' ? todayLeaders : yesterdayWinners;
+
+  // resolve owner display names (RPC/winner rows have no name)
   useEffect(() => {
     if (preview) return;
     const ids = Array.from(
       new Set(
         [...Object.values(todayLeaders), ...Object.values(yesterdayWinners)].map((o) => o.user_id),
       ),
-    );
-    const missing = ids.filter((id) => !(id in names));
-    if (missing.length === 0) return;
+    ).filter((id) => !(id in names));
+    if (ids.length === 0) return;
     supabase
       .from('profiles')
       .select('user_id,display_name')
-      .in('user_id', missing)
+      .in('user_id', ids)
       .then(({ data }) => {
         if (!data) return;
         setNames((prev) => {
           const next = { ...prev };
-          for (const p of data as Array<{ user_id: string; display_name: string }>) {
+          for (const p of data as Array<{ user_id: string; display_name: string }>)
             next[p.user_id] = p.display_name;
-          }
           return next;
         });
       });
   }, [todayLeaders, yesterdayWinners, preview, names]);
 
-  const owners = view === 'today' ? todayLeaders : yesterdayWinners;
+  const ownerName = (o: TerritoryOwner) =>
+    o.display_name ?? names[o.user_id] ?? (preview ? 'Runner' : '…');
 
   const fc: GeoJSON.FeatureCollection = {
     type: 'FeatureCollection',
@@ -148,7 +156,7 @@ export default function MapHome({
         properties: {
           regionId: r.id,
           name: r.name,
-          fillColor: owner ? userColorHex(owner.user_id) : palette.landFill,
+          fillColor: owner ? userColorHex(owner.user_id) : palette.muted,
           isMine,
         },
         geometry: r.geom,
@@ -156,25 +164,54 @@ export default function MapHome({
     }),
   };
 
+  const markers: TerritoryMarker[] = regions
+    .filter((r) => owners[r.id])
+    .map((r) => {
+      const o = owners[r.id];
+      const [lng, lat] = centroid(r.geom);
+      const nm = ownerName(o);
+      return {
+        id: r.id,
+        name: r.name,
+        lng,
+        lat,
+        color: userColorHex(o.user_id),
+        initial: (nm || '?').slice(0, 1).toUpperCase(),
+        sub: String(o.points),
+        isMine: !!session && o.user_id === session.user.id,
+      };
+    });
+
   const center: [number, number] = preview
     ? PREVIEW_MAP_CENTER
-    : regions[0]?.geom.coordinates[0]?.[0]
-      ? [regions[0].geom.coordinates[0][0][0], regions[0].geom.coordinates[0][0][1]]
+    : regions[0]
+      ? centroid(regions[0].geom)
       : MAP_FALLBACK_CENTER;
 
   const cardOwner = cardRegion ? owners[cardRegion.id] : undefined;
 
   return (
-    <View style={styles.root}>
-      {/* header strip */}
-      <View
-        style={[
-          styles.header,
-          { backgroundColor: palette.ink, borderBottomColor: palette.glowGold },
-        ]}
-      >
-        <Text style={[styles.appName, { color: palette.glowGold }]}>RUN-IT</Text>
-        <View style={[styles.toggle, { borderColor: palette.landEdge }]}>
+    <View style={[styles.root, { backgroundColor: palette.bg }]}>
+      <TerritoryMap
+        style={styles.map}
+        center={center}
+        zoom={preview ? PREVIEW_MAP_ZOOM : MAP_DEFAULT_ZOOM}
+        regions={regions.length > 0 ? fc : null}
+        markers={markers}
+        onRegionPress={(id, name) => {
+          setCardRegion({ id, name });
+          setCardVisible(true);
+        }}
+      />
+
+      {/* floating header */}
+      <View style={styles.header} pointerEvents="box-none">
+        <Text style={[styles.brand, { color: palette.white }]}>
+          RUN<Text style={{ color: palette.rose }}>·</Text>IT
+        </Text>
+        <View
+          style={[styles.toggle, { backgroundColor: palette.glass, borderColor: palette.line }]}
+        >
           <ToggleOption label="Today" active={view === 'today'} onPress={() => setView('today')} />
           <ToggleOption
             label="Yesterday"
@@ -184,38 +221,28 @@ export default function MapHome({
         </View>
       </View>
 
-      <TerritoryMap
-        style={styles.map}
-        center={center}
-        zoom={preview ? PREVIEW_MAP_ZOOM : 12}
-        regions={regions.length > 0 ? fc : null}
-        onRegionPress={(id, name) => {
-          setCardRegion({ id, name });
-          setCardVisible(true);
-        }}
-      />
-
       {loading && (
-        <View style={[styles.loadingBadge, { backgroundColor: `${palette.ink}ee` }]}>
-          <ActivityIndicator color={palette.glowGold} />
-          <Text style={[styles.loadingText, { color: palette.cream }]}>Loading map…</Text>
+        <View style={[styles.badge, { backgroundColor: palette.glass, borderColor: palette.line }]}>
+          <ActivityIndicator color={palette.rose} />
+          <Text style={[styles.badgeText, { color: palette.text }]}>Loading map…</Text>
         </View>
       )}
 
       {!loading && regions.length === 0 && (
-        <View style={[styles.emptyBadge, { backgroundColor: palette.red }]}>
-          <Text style={[styles.emptyText, { color: palette.white }]}>
-            No regions loaded. Run `npm run regions:fetch` then `npm run regions:load`.
+        <View
+          style={[styles.emptyBadge, { backgroundColor: palette.glass, borderColor: palette.line }]}
+        >
+          <Text style={[styles.emptyText, { color: palette.text }]}>
+            No regions loaded. Run `npm run regions:load`.
           </Text>
         </View>
       )}
 
-      {/* region card */}
       <ChallengeCard
         visible={cardVisible}
         regionName={cardRegion?.name ?? ''}
         ownerUserId={cardOwner?.user_id}
-        ownerName={cardOwner?.display_name ?? (cardOwner ? names[cardOwner.user_id] : undefined)}
+        ownerName={cardOwner ? ownerName(cardOwner) : undefined}
         points={cardOwner?.points}
         distanceKm={cardOwner?.distance_m != null ? cardOwner.distance_m / 1000 : undefined}
         onOpenLeaderboard={() => {
@@ -242,14 +269,19 @@ function ToggleOption({
     <TouchableOpacity
       style={[
         styles.toggleOption,
-        { backgroundColor: active ? palette.glowGold : 'transparent', borderRadius: radii.sm },
+        { backgroundColor: active ? palette.rose : 'transparent', borderRadius: radii.sm },
       ]}
       onPress={onPress}
       hitSlop={8}
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
     >
-      <Text style={[styles.toggleText, { color: active ? palette.ink : palette.dim }]}>
+      <Text
+        style={[
+          styles.toggleText,
+          { color: active ? palette.white : palette.muted, fontFamily: 'Inter-Bold' },
+        ]}
+      >
         {label}
       </Text>
     </TouchableOpacity>
@@ -258,44 +290,49 @@ function ToggleOption({
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  map: { flex: 1 },
+  map: { ...StyleSheet.absoluteFillObject },
   header: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingTop: 52,
     paddingBottom: 12,
-    borderBottomWidth: 2,
   },
-  appName: { fontFamily: 'BebasNeue', fontSize: 24, letterSpacing: 3 },
+  brand: { fontFamily: 'SpaceGrotesk-Bold', fontSize: 26, letterSpacing: -0.5 },
   toggle: {
     flexDirection: 'row',
     borderWidth: 1,
-    borderRadius: 8,
-    overflow: 'hidden',
-    padding: 2,
+    borderRadius: 12,
+    padding: 3,
   },
-  toggleOption: { paddingHorizontal: 12, paddingVertical: 6 },
-  toggleText: { fontFamily: 'Inter-Bold', fontSize: 12, letterSpacing: 0.5 },
-  loadingBadge: {
+  toggleOption: { paddingHorizontal: 13, paddingVertical: 7 },
+  toggleText: { fontSize: 12 },
+  badge: {
     position: 'absolute',
-    top: 120,
+    top: 116,
     alignSelf: 'center',
     flexDirection: 'row',
-    padding: 12,
-    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 999,
+    borderWidth: 1,
     alignItems: 'center',
     gap: 8,
   },
-  loadingText: { fontFamily: 'Inter', fontSize: 13 },
+  badgeText: { fontFamily: 'Inter', fontSize: 13 },
   emptyBadge: {
     position: 'absolute',
-    bottom: 100,
+    bottom: 110,
     left: 16,
     right: 16,
     padding: 14,
-    borderRadius: 10,
+    borderRadius: 14,
+    borderWidth: 1,
   },
   emptyText: { fontSize: 13, lineHeight: 18, fontFamily: 'Inter' },
 });

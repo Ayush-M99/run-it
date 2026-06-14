@@ -62,31 +62,29 @@ export default function Profile() {
 
   return (
     <ScrollView
-      style={[styles.root, { backgroundColor: palette.parchment }]}
+      style={[styles.root, { backgroundColor: palette.bg }]}
       contentContainerStyle={{ padding: 24 }}
     >
       {/* avatar */}
       <View style={styles.header}>
-        <View
-          style={[styles.avatar, { backgroundColor: avatarColor, borderColor: palette.landEdge }]}
-        >
-          <Text style={[styles.avatarInitial, { color: '#fff', fontFamily: 'BebasNeue' }]}>
+        <View style={[styles.avatar, { backgroundColor: avatarColor, borderColor: palette.line }]}>
+          <Text style={[styles.avatarInitial, { color: '#fff', fontFamily: 'SpaceGrotesk-Bold' }]}>
             {(stats?.displayName ?? '?').slice(0, 1).toUpperCase()}
           </Text>
         </View>
-        <Text style={[styles.name, { color: palette.ink, fontFamily: 'BebasNeue' }]}>
+        <Text style={[styles.name, { color: palette.text, fontFamily: 'SpaceGrotesk-Bold' }]}>
           {stats?.displayName ?? '…'}
         </Text>
-        <Text style={[styles.email, { color: palette.parchmentMid }]}>{session.user.email}</Text>
+        <Text style={[styles.email, { color: palette.muted }]}>{session.user.email}</Text>
       </View>
 
       {/* stats */}
       <Surface style={{ marginBottom: 16 }}>
         <View style={styles.statsRow}>
           <StatBlock label="Runs" value={stats?.totalRuns ?? 0} />
-          <View style={[styles.divider, { backgroundColor: palette.landEdge }]} />
+          <View style={[styles.divider, { backgroundColor: palette.line }]} />
           <StatBlock label="Total km" value={((stats?.totalDistanceM ?? 0) / 1000).toFixed(1)} />
-          <View style={[styles.divider, { backgroundColor: palette.landEdge }]} />
+          <View style={[styles.divider, { backgroundColor: palette.line }]} />
           <StatBlock label="Won" value={stats?.regionsWon ?? 0} />
         </View>
       </Surface>
@@ -98,19 +96,19 @@ export default function Profile() {
           { backgroundColor: `${avatarColor}22`, borderColor: avatarColor, borderRadius: radii.md },
         ]}
       >
-        <Text style={[styles.calloutLabel, { color: palette.parchmentMid }]}>
-          Leading right now
-        </Text>
-        <Text style={[styles.calloutValue, { color: palette.ink, fontFamily: 'BebasNeue' }]}>
+        <Text style={[styles.calloutLabel, { color: palette.muted }]}>Leading right now</Text>
+        <Text
+          style={[styles.calloutValue, { color: palette.text, fontFamily: 'SpaceGrotesk-Bold' }]}
+        >
           {stats?.regionsLeadingToday ?? 0}{' '}
           {(stats?.regionsLeadingToday ?? 0) === 1 ? 'region' : 'regions'}
         </Text>
       </View>
 
       {/* recent runs */}
-      <Text style={[styles.sectionLabel, { color: palette.parchmentMid }]}>Recent runs</Text>
+      <Text style={[styles.sectionLabel, { color: palette.muted }]}>Recent runs</Text>
       {recent.length === 0 ? (
-        <Text style={[styles.empty, { color: palette.parchmentMid }]}>No runs yet.</Text>
+        <Text style={[styles.empty, { color: palette.muted }]}>No runs yet.</Text>
       ) : (
         <Surface style={{ overflow: 'hidden', marginBottom: 24 }}>
           {recent.map((r, i) => (
@@ -119,15 +117,20 @@ export default function Profile() {
               style={[
                 styles.runRow,
                 {
-                  borderBottomColor: palette.landEdge,
+                  borderBottomColor: palette.line,
                   borderBottomWidth: i < recent.length - 1 ? 1 : 0,
                 },
               ]}
             >
-              <Text style={[styles.runDate, { color: palette.ink }]}>
+              <Text style={[styles.runDate, { color: palette.text }]}>
                 {new Date(r.started_at).toLocaleString()}
               </Text>
-              <Text style={[styles.runDist, { color: palette.blue, fontFamily: 'BebasNeue' }]}>
+              <Text
+                style={[
+                  styles.runDist,
+                  { color: palette.blueText, fontFamily: 'SpaceGrotesk-Bold' },
+                ]}
+              >
                 {(Number(r.distance_m) / 1000).toFixed(2)} KM
               </Text>
             </View>
@@ -144,8 +147,8 @@ function StatBlock({ label, value }: { label: string; value: number | string }) 
   const { palette } = useTheme();
   return (
     <View style={styles.statBlock}>
-      <BebasNumber value={value} size="score" style={{ color: palette.blue }} />
-      <Text style={[styles.statLabel, { color: palette.parchmentMid }]}>{label.toUpperCase()}</Text>
+      <BebasNumber value={value} size="score" style={{ color: palette.blueText }} />
+      <Text style={[styles.statLabel, { color: palette.muted }]}>{label.toUpperCase()}</Text>
     </View>
   );
 }

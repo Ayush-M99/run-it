@@ -9,4 +9,4 @@ export { default as PrimaryButton } from './PrimaryButton';
 export { default as SecondaryButton } from './SecondaryButton';
 export { default as Toast } from './Toast';
 export { default as TerritoryMap } from './TerritoryMap';
-export type { TerritoryMapProps } from './TerritoryMap';
+export type { TerritoryMapProps, TerritoryMarker } from './TerritoryMap';
