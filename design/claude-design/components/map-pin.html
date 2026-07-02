@@ -1,0 +1,96 @@
+<!-- @dsCard group="Components" -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Run-It — Territory Pins</title>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600;700&display=swap');
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+      .split { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; }
+      .pane { position: relative; overflow: hidden; }
+      .dark { background: radial-gradient(120% 90% at 30% 10%, #16203a 0%, #0a0e16 60%); }
+      .light { background: radial-gradient(120% 90% at 30% 10%, #dfe7f1 0%, #eef1f5 60%); }
+      .grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(127,127,160,0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(127,127,160,0.08) 1px, transparent 1px); background-size: 46px 46px; }
+      .field { position: relative; height: 100%; padding: 34px; }
+      .themetag { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; display: inline-block; }
+      .dark .themetag { background: rgba(123,192,255,0.16); color: #7cc0ff; }
+      .light .themetag { background: rgba(37,99,235,0.12); color: #2563eb; }
+      .pins { display: flex; gap: 52px; align-items: flex-start; margin: 64px 0 0 16px; }
+      .pinwrap { position: relative; width: 42px; height: 54px; }
+      .shadow { position: absolute; left: 50%; top: 47px; width: 22px; height: 7px; border-radius: 50%; background: rgba(0,0,0,0.45); filter: blur(3px); transform: translateX(-50%); }
+      .halo { position: absolute; left: 50%; top: -6px; width: 56px; height: 56px; border-radius: 50%; filter: blur(9px); opacity: 0.5; transform: translateX(-50%); }
+      .live .halo { animation: pulse 1.6s ease-in-out infinite; }
+      @keyframes pulse { 0% { transform: translateX(-50%) scale(1); opacity: 0.5; } 70% { transform: translateX(-50%) scale(1.6); opacity: 0; } 100% { opacity: 0; } }
+      .teardrop { position: absolute; top: 0; left: 0; width: 42px; height: 42px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); box-shadow: 0 10px 16px rgba(0,0,0,0.55); overflow: hidden; }
+      .gloss { position: absolute; inset: 0; background: radial-gradient(58% 48% at 32% 26%, rgba(255,255,255,0.6), transparent 60%); }
+      .selected .teardrop { box-shadow: 0 10px 16px rgba(0,0,0,0.55), 0 0 0 4px rgba(255,255,255,0.9); }
+      .face { position: absolute; top: 6px; left: 6px; width: 30px; height: 30px; border-radius: 50%; background: rgba(8,11,18,0.5); display: grid; place-items: center; font: 700 14px 'Space Grotesk'; color: #fff; }
+      .mine .face { box-shadow: 0 0 0 2px #ffd84a inset; }
+      .sub { position: absolute; left: 50%; top: 46px; transform: translateX(-50%); font: 700 10px 'Space Grotesk'; color: #fff; background: rgba(8,11,18,0.74); border: 1px solid rgba(255,255,255,0.12); padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
+      .tag { display: block; text-align: center; font-size: 9.5px; letter-spacing: 0.8px; text-transform: uppercase; font-weight: 700; opacity: 0.5; margin-top: 28px; }
+      .dark .field { color: #aeb7cc; } .light .field { color: #46505f; }
+      .legend { position: absolute; left: 34px; bottom: 26px; display: flex; gap: 16px; font-size: 11px; align-items: center; flex-wrap: wrap; }
+      .key { display: flex; align-items: center; gap: 7px; }
+      .kdot { width: 13px; height: 13px; border-radius: 50%; }
+      .kgold { box-shadow: 0 0 0 2px #ffd84a; }
+      .kwhite { box-shadow: 0 0 0 3px rgba(255,255,255,0.9); }
+    </style>
+  </head>
+  <body>
+    <div class="split">
+      <section class="pane dark">
+        <div class="grid"></div>
+        <div class="field">
+          <span class="themetag">Aurora Night</span>
+          <div class="pins">
+            <div>
+              <div class="pinwrap mine live"><div class="shadow"></div><div class="halo" style="background:hsl(150,68%,50%)"></div><div class="teardrop" style="background:hsl(150,68%,50%)"><div class="gloss"></div></div><div class="face">J</div><div class="sub">240 · you</div></div>
+              <span class="tag">you · live</span>
+            </div>
+            <div>
+              <div class="pinwrap live"><div class="shadow"></div><div class="halo" style="background:hsl(210,70%,55%)"></div><div class="teardrop" style="background:hsl(210,70%,55%)"><div class="gloss"></div></div><div class="face">A</div><div class="sub">312</div></div>
+              <span class="tag">live leader</span>
+            </div>
+            <div>
+              <div class="pinwrap selected"><div class="shadow"></div><div class="halo" style="background:hsl(330,70%,55%)"></div><div class="teardrop" style="background:hsl(330,70%,55%)"><div class="gloss"></div></div><div class="face">M</div><div class="sub">287</div></div>
+              <span class="tag">selected</span>
+            </div>
+          </div>
+          <div class="legend">
+            <div class="key"><span class="kdot" style="background:hsl(210,70%,55%)"></span> hue = user</div>
+            <div class="key"><span class="kdot kgold" style="background:hsl(150,68%,50%)"></span> gold ring = you own it</div>
+            <div class="key"><span class="kdot kwhite" style="background:hsl(330,70%,55%)"></span> white ring = selected</div>
+          </div>
+        </div>
+      </section>
+      <section class="pane light">
+        <div class="grid"></div>
+        <div class="field">
+          <span class="themetag">Voyager</span>
+          <div class="pins">
+            <div>
+              <div class="pinwrap mine live"><div class="shadow"></div><div class="halo" style="background:hsl(150,68%,50%)"></div><div class="teardrop" style="background:hsl(150,68%,50%)"><div class="gloss"></div></div><div class="face">J</div><div class="sub">240 · you</div></div>
+              <span class="tag">you · live</span>
+            </div>
+            <div>
+              <div class="pinwrap live"><div class="shadow"></div><div class="halo" style="background:hsl(210,70%,55%)"></div><div class="teardrop" style="background:hsl(210,70%,55%)"><div class="gloss"></div></div><div class="face">A</div><div class="sub">312</div></div>
+              <span class="tag">live leader</span>
+            </div>
+            <div>
+              <div class="pinwrap selected"><div class="shadow"></div><div class="halo" style="background:hsl(330,70%,55%)"></div><div class="teardrop" style="background:hsl(330,70%,55%)"><div class="gloss"></div></div><div class="face">M</div><div class="sub">287</div></div>
+              <span class="tag">selected</span>
+            </div>
+          </div>
+          <div class="legend">
+            <div class="key"><span class="kdot" style="background:hsl(210,70%,55%)"></span> hue = user</div>
+            <div class="key"><span class="kdot kgold" style="background:hsl(150,68%,50%)"></span> gold ring = you own it</div>
+            <div class="key"><span class="kdot kwhite" style="background:hsl(330,70%,55%)"></span> white ring = selected</div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>

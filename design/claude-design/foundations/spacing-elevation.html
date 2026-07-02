@@ -1,0 +1,61 @@
+<!-- @dsCard group="Foundations" -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Run-It — Spacing, Radius & Elevation</title>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600;700&display=swap');
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: Inter, system-ui, sans-serif; background: #0a0e16; color: #eaf0ff; -webkit-font-smoothing: antialiased; padding: 34px 32px; }
+      .kicker { font-size: 11px; letter-spacing: 1.6px; text-transform: uppercase; font-weight: 700; color: #8893ac; }
+      .h { font-family: 'Space Grotesk'; font-weight: 700; font-size: 26px; letter-spacing: -0.3px; margin: 4px 0 24px; }
+      .grouplabel { font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase; font-weight: 700; color: #8893ac; margin: 24px 0 12px; }
+      .scale { display: flex; flex-direction: column; gap: 9px; }
+      .srow { display: flex; align-items: center; gap: 14px; }
+      .bar { height: 16px; background: linear-gradient(90deg, #fb4d7d, #3b82f6); border-radius: 4px; }
+      .stoken { font-family: 'Space Grotesk'; font-size: 12px; width: 78px; color: #aeb7cc; }
+      .radii { display: flex; gap: 16px; flex-wrap: wrap; }
+      .rad { width: 86px; height: 64px; background: #141a28; border: 1.5px solid rgba(255,255,255,0.16); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; font-size: 11px; font-family: 'Space Grotesk'; color: #aeb7cc; }
+      .elev { display: flex; gap: 22px; margin-top: 6px; }
+      .card { width: 130px; height: 84px; background: #141a28; border: 1px solid rgba(255,255,255,0.09); border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-family: 'Space Grotesk'; color: #aeb7cc; }
+      .e-card { box-shadow: 0 10px 24px rgba(0,0,0,0.4); }
+      .e-token { box-shadow: 0 6px 12px rgba(0,0,0,0.45); }
+      .e-lift { box-shadow: 0 18px 40px rgba(0,0,0,0.5); }
+    </style>
+  </head>
+  <body>
+    <div class="kicker">Foundations</div>
+    <div class="h">Spacing · Radius · Elevation</div>
+
+    <div class="grouplabel">Spacing — 4-pt scale</div>
+    <div class="scale">
+      <div class="srow"><span class="stoken">space.1 · 4</span><div class="bar" style="width:4px"></div></div>
+      <div class="srow"><span class="stoken">space.2 · 8</span><div class="bar" style="width:8px"></div></div>
+      <div class="srow"><span class="stoken">space.3 · 12</span><div class="bar" style="width:12px"></div></div>
+      <div class="srow"><span class="stoken">space.4 · 16</span><div class="bar" style="width:16px"></div></div>
+      <div class="srow"><span class="stoken">space.5 · 24</span><div class="bar" style="width:24px"></div></div>
+      <div class="srow"><span class="stoken">space.6 · 32</span><div class="bar" style="width:32px"></div></div>
+      <div class="srow"><span class="stoken">space.7 · 48</span><div class="bar" style="width:48px"></div></div>
+      <div class="srow"><span class="stoken">space.8 · 64</span><div class="bar" style="width:64px"></div></div>
+    </div>
+
+    <div class="grouplabel">Radius</div>
+    <div class="radii">
+      <div class="rad" style="border-radius:6px">xs · 6</div>
+      <div class="rad" style="border-radius:10px">sm · 10</div>
+      <div class="rad" style="border-radius:13px">md · 13</div>
+      <div class="rad" style="border-radius:20px">lg · 20</div>
+      <div class="rad" style="border-radius:26px">xl · 26</div>
+      <div class="rad" style="border-radius:999px">pill</div>
+    </div>
+
+    <div class="grouplabel">Elevation</div>
+    <div class="elev">
+      <div class="card e-card">card</div>
+      <div class="card e-token">token</div>
+      <div class="card e-lift">lift</div>
+    </div>
+  </body>
+</html>

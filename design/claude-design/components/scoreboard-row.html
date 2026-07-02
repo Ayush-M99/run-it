@@ -1,0 +1,57 @@
+<!-- @dsCard group="Components" -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Run-It — Scoreboard Row</title>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600;700&display=swap');
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+      .split { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; }
+      .pane { padding: 30px 26px; }
+      .dark { background: #0a0e16; --surface: #141a28; --surfaceAlt: #1b2233; --line: rgba(255,255,255,0.09); --text: #eaf0ff; --muted: #8893ac; --gold: #ffd84a; --blueText: #7cc0ff; --ink: #0a0e16; }
+      .light { background: #eef1f5; --surface: #ffffff; --surfaceAlt: #edf0f4; --line: rgba(20,26,36,0.10); --text: #141a24; --muted: #6b7686; --gold: #d99a24; --blueText: #1d4ed8; --ink: #ffffff; }
+      .themetag { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; display: inline-block; margin-bottom: 18px; }
+      .dark .themetag { background: rgba(123,192,255,0.14); color: #7cc0ff; }
+      .light .themetag { background: rgba(37,99,235,0.10); color: #2563eb; }
+      .list { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+      .row { display: flex; align-items: center; gap: 13px; padding: 13px 15px; border-bottom: 1px solid var(--line); position: relative; }
+      .row:last-child { border-bottom: 0; }
+      .me { background: color-mix(in srgb, var(--gold) 12%, transparent); }
+      .me::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--gold); }
+      .rank { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; font-family: 'Space Grotesk'; font-weight: 700; font-size: 14px; background: var(--surfaceAlt); color: var(--muted); flex: none; }
+      .top { background: var(--gold); color: var(--ink); }
+      .tok { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #fff; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 12px; flex: none; box-shadow: 0 4px 9px rgba(0,0,0,0.4); }
+      .who { flex: 1; min-width: 0; }
+      .nm { font-family: 'Space Grotesk'; font-weight: 700; font-size: 17px; letter-spacing: -0.2px; color: var(--text); }
+      .meta { font-size: 11px; color: var(--muted); }
+      .you { font-size: 9px; letter-spacing: 0.8px; text-transform: uppercase; font-weight: 700; color: var(--gold); border: 1px solid var(--gold); border-radius: 999px; padding: 1px 6px; margin-left: 7px; }
+      .pts { font-family: 'Space Grotesk'; font-weight: 700; font-size: 20px; color: var(--blueText); }
+      .crown { font-size: 11px; }
+    </style>
+  </head>
+  <body>
+    <div class="split">
+      <section class="pane dark">
+        <span class="themetag">Aurora Night</span>
+        <div class="list">
+          <div class="row"><div class="rank top">1</div><div class="tok" style="background:hsl(210,70%,55%)">A</div><div class="who"><div class="nm">Avery <span class="crown">👑</span></div><div class="meta">3.21 km</div></div><div class="pts">312</div></div>
+          <div class="row"><div class="rank top">2</div><div class="tok" style="background:hsl(330,70%,55%)">M</div><div class="who"><div class="nm">Maya</div><div class="meta">2.88 km</div></div><div class="pts">287</div></div>
+          <div class="row me"><div class="rank top">3</div><div class="tok" style="background:hsl(150,68%,50%)">J</div><div class="who"><div class="nm">Jordan<span class="you">You</span></div><div class="meta">2.40 km</div></div><div class="pts">240</div></div>
+          <div class="row"><div class="rank">4</div><div class="tok" style="background:hsl(40,75%,55%)">K</div><div class="who"><div class="nm">Kai</div><div class="meta">1.92 km</div></div><div class="pts">191</div></div>
+        </div>
+      </section>
+      <section class="pane light">
+        <span class="themetag">Voyager</span>
+        <div class="list">
+          <div class="row"><div class="rank top">1</div><div class="tok" style="background:hsl(210,70%,55%)">A</div><div class="who"><div class="nm">Avery <span class="crown">👑</span></div><div class="meta">3.21 km</div></div><div class="pts">312</div></div>
+          <div class="row"><div class="rank top">2</div><div class="tok" style="background:hsl(330,70%,55%)">M</div><div class="who"><div class="nm">Maya</div><div class="meta">2.88 km</div></div><div class="pts">287</div></div>
+          <div class="row me"><div class="rank top">3</div><div class="tok" style="background:hsl(150,68%,50%)">J</div><div class="who"><div class="nm">Jordan<span class="you">You</span></div><div class="meta">2.40 km</div></div><div class="pts">240</div></div>
+          <div class="row"><div class="rank">4</div><div class="tok" style="background:hsl(40,75%,55%)">K</div><div class="who"><div class="nm">Kai</div><div class="meta">1.92 km</div></div><div class="pts">191</div></div>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>

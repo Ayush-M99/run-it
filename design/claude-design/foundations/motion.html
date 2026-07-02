@@ -1,0 +1,62 @@
+<!-- @dsCard group="Foundations" -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Run-It — Motion</title>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600;700&display=swap');
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: Inter, system-ui, sans-serif; background: #0a0e16; color: #eaf0ff; padding: 34px 32px; -webkit-font-smoothing: antialiased; }
+      .kicker { font-size: 11px; letter-spacing: 1.6px; text-transform: uppercase; font-weight: 700; color: #8893ac; }
+      .h { font-family: 'Space Grotesk'; font-weight: 700; font-size: 26px; letter-spacing: -0.3px; margin: 4px 0 24px; }
+      .grouplabel { font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase; font-weight: 700; color: #8893ac; margin: 24px 0 12px; }
+      .durs { display: flex; flex-direction: column; gap: 9px; max-width: 560px; }
+      .d { display: flex; align-items: center; gap: 14px; }
+      .d .nm { width: 130px; font-family: 'Space Grotesk'; font-size: 12.5px; color: #aeb7cc; }
+      .track { flex: 1; height: 8px; background: #1b2233; border-radius: 4px; overflow: hidden; position: relative; }
+      .fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #fb4d7d, #3b82f6); border-radius: 4px; animation: slide 2.4s ease-in-out infinite; }
+      @keyframes slide { 0%,100% { width: 8%; } 50% { width: 100%; } }
+      .ms { width: 56px; text-align: right; font-family: 'Space Grotesk'; font-size: 12px; color: #7cc0ff; }
+      .row2 { display: flex; gap: 40px; flex-wrap: wrap; align-items: flex-start; }
+      .demo { display: flex; flex-direction: column; gap: 10px; }
+      .btn { background: #3b82f6; color: #fff; font-family: 'Space Grotesk'; font-weight: 700; font-size: 15px; padding: 13px 22px; border-radius: 13px; text-align: center; width: 180px; }
+      .pressed { transform: scale(0.97); opacity: 0.9; }
+      .cap { font-size: 11px; color: #8893ac; }
+      .skel { width: 200px; display: flex; flex-direction: column; gap: 9px; }
+      .bar { height: 12px; border-radius: 6px; background: #1b2233; animation: pulse 1.5s ease-in-out infinite; }
+      @keyframes pulse { 50% { opacity: 0.45; } }
+      .ease { font-family: 'Space Grotesk'; font-size: 12.5px; color: #aeb7cc; line-height: 1.9; }
+      .ease b { color: #eaf0ff; }
+    </style>
+  </head>
+  <body>
+    <div class="kicker">Foundations</div>
+    <div class="h">Motion</div>
+
+    <div class="grouplabel">Durations (motion.duration)</div>
+    <div class="durs">
+      <div class="d"><span class="nm">instant</span><div class="track"><div class="fill" style="animation-duration:.1s"></div></div><span class="ms">100ms</span></div>
+      <div class="d"><span class="nm">fast</span><div class="track"><div class="fill" style="animation-duration:.15s"></div></div><span class="ms">150ms</span></div>
+      <div class="d"><span class="nm">base</span><div class="track"><div class="fill" style="animation-duration:.22s"></div></div><span class="ms">220ms</span></div>
+      <div class="d"><span class="nm">slow</span><div class="track"><div class="fill" style="animation-duration:.32s"></div></div><span class="ms">320ms</span></div>
+      <div class="d"><span class="nm">count (score)</span><div class="track"><div class="fill" style="animation-duration:1.2s"></div></div><span class="ms">1200ms</span></div>
+      <div class="d"><span class="nm">pulse (loop)</span><div class="track"><div class="fill" style="animation-duration:1.5s"></div></div><span class="ms">1500ms</span></div>
+    </div>
+
+    <div class="grouplabel">Easing</div>
+    <div class="ease">
+      Enters / exits — <b>Easing.out(Easing.cubic)</b> · ease-out, energetic settle<br />
+      Loops (pulse, shimmer) — <b>Easing.inOut(Easing.ease)</b> · symmetric breathe<br />
+      Springs (sheets, tokens) — <b>damping&nbsp;15–20 · stiffness&nbsp;180–200</b>
+    </div>
+
+    <div class="grouplabel">States</div>
+    <div class="row2">
+      <div class="demo"><div class="btn">Start run</div><span class="cap">Rest · scale 1 · opacity 1</span></div>
+      <div class="demo"><div class="btn pressed">Start run</div><span class="cap">Pressed · scale .97 · opacity .9 (motion.press)</span></div>
+      <div class="demo"><div class="skel"><div class="bar" style="width:90%"></div><div class="bar" style="width:70%"></div><div class="bar" style="width:80%"></div></div><span class="cap">Skeleton · breathe @ pulse/2</span></div>
+    </div>
+  </body>
+</html>

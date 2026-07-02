@@ -1,0 +1,46 @@
+<!-- @dsCard group="Components" -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Run-It — Claim Banner</title>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600;700&display=swap');
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+      .split { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; }
+      .pane { padding: 34px 30px; }
+      .dark { background: radial-gradient(120% 80% at 50% 0%, #16203a, #0a0e16 60%); color: #eaf0ff; --glass: rgba(18,24,38,0.85); --text: #eaf0ff; --gold: #ffd84a; --ink: #0a0e16; --muted: #8893ac; }
+      .light { background: radial-gradient(120% 80% at 50% 0%, #dfe7f1, #eef1f5 60%); color: #141a24; --glass: rgba(255,255,255,0.9); --text: #141a24; --gold: #d99a24; --ink: #ffffff; --muted: #6b7686; }
+      .themetag { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; display: inline-block; margin-bottom: 10px; }
+      .dark .themetag { background: rgba(123,192,255,0.16); color: #7cc0ff; }
+      .light .themetag { background: rgba(37,99,235,0.12); color: #2563eb; }
+      .note { font-size: 12px; color: var(--muted); margin-bottom: 28px; max-width: 300px; line-height: 1.5; }
+      .banner { display: flex; align-items: center; gap: 14px; background: var(--glass); backdrop-filter: blur(16px); border: 1.5px solid var(--gold); border-radius: 26px; padding: 14px 16px; box-shadow: 0 18px 40px rgba(0,0,0,0.45); margin-bottom: 26px; animation: pop 2.4s ease-in-out infinite; }
+      @keyframes pop { 0%,100% { transform: scale(1); } 8% { transform: scale(1.03); } 16% { transform: scale(1); } }
+      .flag { width: 46px; height: 46px; border-radius: 10px; background: var(--gold); display: grid; place-items: center; font-size: 24px; color: var(--ink); flex: none; }
+      .eyebrow { font-size: 10px; letter-spacing: 1.4px; text-transform: uppercase; font-weight: 700; color: var(--gold); }
+      .title { font-family: 'Space Grotesk'; font-weight: 700; font-size: 24px; letter-spacing: -0.3px; color: var(--text); }
+      .alt { border-color: hsl(210,70%,55%); }
+      .alt .flag { background: hsl(210,70%,55%); color: #fff; }
+      .alt .eyebrow { color: hsl(210,70%,60%); }
+    </style>
+  </head>
+  <body>
+    <div class="split">
+      <section class="pane dark">
+        <span class="themetag">Aurora Night</span>
+        <div class="note">Springs in when you take or hold a region — winning should feel consequential, not just logged. Gold = you own it; a rival's hue = they took it back.</div>
+        <div class="banner"><div class="flag">⚑</div><div><div class="eyebrow">Territory claimed</div><div class="title">You took SoHo</div></div></div>
+        <div class="banner alt"><div class="flag">⚑</div><div><div class="eyebrow">Lead lost</div><div class="title">Maya took Tribeca</div></div></div>
+      </section>
+      <section class="pane light">
+        <span class="themetag">Voyager</span>
+        <div class="note">Springs in when you take or hold a region — winning should feel consequential, not just logged.</div>
+        <div class="banner"><div class="flag">⚑</div><div><div class="eyebrow">Territory claimed</div><div class="title">You took SoHo</div></div></div>
+        <div class="banner alt"><div class="flag">⚑</div><div><div class="eyebrow">Lead lost</div><div class="title">Maya took Tribeca</div></div></div>
+      </section>
+    </div>
+  </body>
+</html>

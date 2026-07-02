@@ -1,0 +1,48 @@
+<!-- @dsCard group="Components" -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Run-It — Countdown Badge</title>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600;700&display=swap');
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+      .split { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; }
+      .pane { padding: 34px 30px; display: flex; flex-direction: column; }
+      .dark { background: #0a0e16; color: #eaf0ff; --surfaceAlt: #1b2233; --line: rgba(255,255,255,0.09); --muted: #8893ac; --text: #eaf0ff; --red: #ff5c7a; }
+      .light { background: #eef1f5; color: #141a24; --surfaceAlt: #edf0f4; --line: rgba(20,26,36,0.10); --muted: #6b7686; --text: #141a24; --red: #dc2626; }
+      .themetag { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; display: inline-block; margin-bottom: 26px; }
+      .dark .themetag { background: rgba(123,192,255,0.14); color: #7cc0ff; }
+      .light .themetag { background: rgba(37,99,235,0.10); color: #2563eb; }
+      .lbl { font-size: 10.5px; letter-spacing: 1.2px; text-transform: uppercase; font-weight: 700; color: var(--muted); margin-bottom: 10px; }
+      .badge { display: inline-flex; align-items: center; gap: 10px; background: var(--surfaceAlt); border: 1px solid var(--line); border-radius: 999px; padding: 9px 18px; margin-bottom: 26px; }
+      .badge .t { font-family: 'Space Grotesk'; font-weight: 700; font-size: 22px; letter-spacing: 0.5px; color: var(--text); }
+      .badge .c { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; font-weight: 700; color: var(--muted); }
+      .urgent { border-color: var(--red); }
+      .urgent .t { color: var(--red); }
+      .urgent .c { color: var(--red); }
+      .pip { width: 7px; height: 7px; border-radius: 50%; background: var(--red); animation: blink 1s steps(2, start) infinite; }
+      @keyframes blink { 50% { opacity: 0.25; } }
+    </style>
+  </head>
+  <body>
+    <div class="split">
+      <section class="pane dark">
+        <span class="themetag">Aurora Night</span>
+        <div class="lbl">Default · &gt; 1h to reset</div>
+        <div class="badge"><span class="t">07:42:18</span><span class="c">until reset</span></div>
+        <div class="lbl">Urgent · &lt; 1h</div>
+        <div class="badge urgent"><span class="pip"></span><span class="t">00:48:05</span><span class="c">until reset</span></div>
+      </section>
+      <section class="pane light">
+        <span class="themetag">Voyager</span>
+        <div class="lbl">Default · &gt; 1h to reset</div>
+        <div class="badge"><span class="t">07:42:18</span><span class="c">until reset</span></div>
+        <div class="lbl">Urgent · &lt; 1h</div>
+        <div class="badge urgent"><span class="pip"></span><span class="t">00:48:05</span><span class="c">until reset</span></div>
+      </section>
+    </div>
+  </body>
+</html>

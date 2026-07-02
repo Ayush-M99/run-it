@@ -1,0 +1,65 @@
+<!-- @dsCard group="Foundations" -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Run-It — Typography</title>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600;700&display=swap');
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+      .split { display: grid; grid-template-columns: 1.15fr 0.85fr; min-height: 100vh; }
+      .pane { padding: 34px 32px; }
+      .dark { background: #0a0e16; color: #eaf0ff; }
+      .light { background: #eef1f5; color: #141a24; }
+      .kicker { font-size: 11px; letter-spacing: 1.6px; text-transform: uppercase; font-weight: 700; opacity: 0.55; }
+      .h { font-family: 'Space Grotesk'; font-weight: 700; font-size: 26px; letter-spacing: -0.3px; margin: 4px 0 26px; }
+      .disp { font-family: 'Space Grotesk'; font-weight: 700; line-height: 1.02; }
+      .row { display: flex; align-items: baseline; gap: 14px; padding: 12px 0; border-bottom: 1px solid; }
+      .dark .row { border-color: rgba(255,255,255,0.07); }
+      .light .row { border-color: rgba(20,26,36,0.08); }
+      .meta { font-size: 10.5px; font-family: 'Space Grotesk'; letter-spacing: 0.4px; opacity: 0.5; white-space: nowrap; }
+      .families { margin-top: 8px; }
+      .fam { padding: 16px 0; border-bottom: 1px solid rgba(255,255,255,0.07); }
+      .light .fam { border-color: rgba(20,26,36,0.08); }
+      .fam .nm { font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase; font-weight: 700; opacity: 0.55; margin-bottom: 6px; }
+      .fam .sample-d { font-family: 'Space Grotesk'; font-weight: 700; font-size: 30px; letter-spacing: -0.4px; }
+      .fam .sample-b { font-family: 'Inter'; font-size: 17px; line-height: 1.5; }
+      .themetag { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; display: inline-block; margin-bottom: 16px; }
+      .dark .themetag { background: rgba(123,192,255,0.14); color: #7cc0ff; }
+      .light .themetag { background: rgba(37,99,235,0.10); color: #2563eb; }
+    </style>
+  </head>
+  <body>
+    <div class="split">
+      <section class="pane dark">
+        <span class="themetag">Aurora Night</span>
+        <div class="kicker">Foundations</div>
+        <div class="h">Type scale</div>
+        <div class="row"><span class="disp" style="font-size:40px;letter-spacing:-0.5px;color:#eaf0ff">12.4</span><span class="meta">hero · 40 / -0.5</span></div>
+        <div class="row"><span class="disp" style="font-size:34px;letter-spacing:-0.5px;color:#7cc0ff">1,280</span><span class="meta">score · 34 / -0.5</span></div>
+        <div class="row"><span class="disp" style="font-size:26px;letter-spacing:-0.3px">SoHo</span><span class="meta">title · 26 / -0.3</span></div>
+        <div class="row"><span class="disp" style="font-size:20px;letter-spacing:-0.2px">02:14:08</span><span class="meta">badge · 20 / -0.2</span></div>
+        <div class="row"><span class="disp" style="font-size:16px;letter-spacing:0.2px">START RUN</span><span class="meta">button · 16 / +0.2</span></div>
+        <div class="row"><span style="font-family:Inter;font-size:14px;line-height:1.45">Run inside the polygon to bank distance.</span><span class="meta">body · Inter 14</span></div>
+        <div class="row" style="border:0"><span style="font-family:Inter;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#8893ac">Distance · today</span><span class="meta">caption · 11 / 1.2 caps</span></div>
+      </section>
+      <section class="pane light">
+        <span class="themetag">Voyager</span>
+        <div class="kicker">Families</div>
+        <div class="h">Two voices</div>
+        <div class="families">
+          <div class="fam">
+            <div class="nm">Display — Space Grotesk Bold</div>
+            <div class="sample-d">Take the block.</div>
+          </div>
+          <div class="fam" style="border:0">
+            <div class="nm">Body — Inter</div>
+            <div class="sample-b">Numbers carry status; Inter keeps the data legible while Space Grotesk gives scores a premium, competitive voice.</div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>

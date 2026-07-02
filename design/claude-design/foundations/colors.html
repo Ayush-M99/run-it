@@ -1,0 +1,113 @@
+<!-- @dsCard group="Foundations" -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Run-It — Color</title>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600;700&display=swap');
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      :root { color-scheme: dark; }
+      body { font-family: Inter, system-ui, sans-serif; background: #05070c; -webkit-font-smoothing: antialiased; }
+      .split { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; }
+      .pane { padding: 32px 30px 40px; }
+      .dark { background: #0a0e16; color: #eaf0ff; }
+      .light { background: #eef1f5; color: #141a24; }
+      .kicker { font-size: 11px; letter-spacing: 1.6px; text-transform: uppercase; font-weight: 700; opacity: 0.6; }
+      .dark .kicker { color: #8893ac; }
+      .light .kicker { color: #6b7686; }
+      .h { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 26px; letter-spacing: -0.3px; margin: 4px 0 22px; }
+      .grouplabel { font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase; font-weight: 700; opacity: 0.55; margin: 22px 0 10px; }
+      .swatches { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+      .sw { border-radius: 12px; padding: 12px 13px; border: 1px solid; display: flex; flex-direction: column; gap: 2px; min-height: 70px; justify-content: flex-end; }
+      .dark .sw { border-color: rgba(255,255,255,0.09); }
+      .light .sw { border-color: rgba(20,26,36,0.10); }
+      .sw .nm { font-weight: 700; font-size: 12.5px; }
+      .sw .hx { font-size: 11px; font-family: 'Space Grotesk', monospace; opacity: 0.75; letter-spacing: 0.3px; }
+      .accent { grid-template-columns: repeat(4, 1fr); }
+      .dot { height: 40px; border-radius: 10px; display: flex; align-items: flex-end; padding: 7px 8px; }
+      .dot .nm { font-size: 11px; font-weight: 700; }
+      .contrast { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; }
+      .pair { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+      .chip { padding: 5px 10px; border-radius: 8px; font-weight: 700; font-size: 12px; }
+      .pass { font-size: 10.5px; font-weight: 700; letter-spacing: 0.6px; padding: 2px 7px; border-radius: 999px; }
+      .dark .pass { background: rgba(52,211,153,0.16); color: #34d399; }
+      .light .pass { background: rgba(5,150,105,0.14); color: #059669; }
+      .themetag { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; display: inline-block; margin-bottom: 18px; }
+      .dark .themetag { background: rgba(123,192,255,0.14); color: #7cc0ff; }
+      .light .themetag { background: rgba(37,99,235,0.10); color: #2563eb; }
+    </style>
+  </head>
+  <body>
+    <div class="split">
+      <!-- AURORA NIGHT (dark) -->
+      <section class="pane dark">
+        <span class="themetag">Aurora Night · default</span>
+        <div class="kicker">Foundations</div>
+        <div class="h">Color</div>
+
+        <div class="grouplabel">Surfaces</div>
+        <div class="swatches">
+          <div class="sw" style="background:#0a0e16"><span class="nm">bg</span><span class="hx">#0A0E16</span></div>
+          <div class="sw" style="background:#0e1320"><span class="nm">bgElev</span><span class="hx">#0E1320</span></div>
+          <div class="sw" style="background:#141a28"><span class="nm">surface</span><span class="hx">#141A28</span></div>
+          <div class="sw" style="background:#1b2233"><span class="nm">surfaceAlt</span><span class="hx">#1B2233</span></div>
+        </div>
+
+        <div class="grouplabel">Text on bg</div>
+        <div class="swatches">
+          <div class="sw" style="background:#141a28"><span class="nm" style="color:#eaf0ff">text · EAF0FF</span><span class="hx" style="color:#aeb7cc">textDim · AEB7CC</span></div>
+          <div class="sw" style="background:#141a28"><span class="nm" style="color:#8893ac">muted · 8893AC</span><span class="hx" style="color:rgba(255,255,255,.16)">line / lineStrong</span></div>
+        </div>
+
+        <div class="grouplabel">Brand &amp; semantic</div>
+        <div class="swatches accent">
+          <div class="dot" style="background:#fb4d7d"><span class="nm" style="color:#fff">rose</span></div>
+          <div class="dot" style="background:#3b82f6"><span class="nm" style="color:#fff">blue</span></div>
+          <div class="dot" style="background:#ffd84a"><span class="nm" style="color:#0a0e16">gold</span></div>
+          <div class="dot" style="background:#ff5c7a"><span class="nm" style="color:#fff">red</span></div>
+        </div>
+
+        <div class="contrast">
+          <div class="pair"><span class="chip" style="background:#0a0e16;color:#eaf0ff;border:1px solid rgba(255,255,255,.09)">text on bg</span><span class="pass">AA 14.6:1</span></div>
+          <div class="pair"><span class="chip" style="background:#3b82f6;color:#fff">white on blue CTA</span><span class="pass">AA 4.5:1</span></div>
+        </div>
+      </section>
+
+      <!-- VOYAGER (light) -->
+      <section class="pane light">
+        <span class="themetag">Voyager · light</span>
+        <div class="kicker">Foundations</div>
+        <div class="h">Color</div>
+
+        <div class="grouplabel">Surfaces</div>
+        <div class="swatches">
+          <div class="sw" style="background:#eef1f5"><span class="nm">bg</span><span class="hx">#EEF1F5</span></div>
+          <div class="sw" style="background:#ffffff"><span class="nm">bgElev</span><span class="hx">#FFFFFF</span></div>
+          <div class="sw" style="background:#ffffff"><span class="nm">surface</span><span class="hx">#FFFFFF</span></div>
+          <div class="sw" style="background:#edf0f4"><span class="nm">surfaceAlt</span><span class="hx">#EDF0F4</span></div>
+        </div>
+
+        <div class="grouplabel">Text on bg</div>
+        <div class="swatches">
+          <div class="sw" style="background:#ffffff"><span class="nm" style="color:#141a24">text · 141A24</span><span class="hx" style="color:#46505f">textDim · 46505F</span></div>
+          <div class="sw" style="background:#ffffff"><span class="nm" style="color:#6b7686">muted · 6B7686</span><span class="hx" style="color:rgba(20,26,36,.18)">line / lineStrong</span></div>
+        </div>
+
+        <div class="grouplabel">Brand &amp; semantic</div>
+        <div class="swatches accent">
+          <div class="dot" style="background:#e11d48"><span class="nm" style="color:#fff">rose</span></div>
+          <div class="dot" style="background:#2563eb"><span class="nm" style="color:#fff">blue</span></div>
+          <div class="dot" style="background:#d99a24"><span class="nm" style="color:#fff">gold</span></div>
+          <div class="dot" style="background:#dc2626"><span class="nm" style="color:#fff">red</span></div>
+        </div>
+
+        <div class="contrast">
+          <div class="pair"><span class="chip" style="background:#eef1f5;color:#141a24;border:1px solid rgba(20,26,36,.10)">text on bg</span><span class="pass">AA 14.1:1</span></div>
+          <div class="pair"><span class="chip" style="background:#2563eb;color:#fff">white on blue CTA</span><span class="pass">AA 4.8:1</span></div>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>
