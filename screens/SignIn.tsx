@@ -5,7 +5,7 @@ import { palette as P } from '../lib/ui';
 import { PrimaryButton, SecondaryButton } from '../lib/ui/components';
 
 export default function SignIn() {
-  const { signIn, signUp, startPreview } = useAuth();
+  const { signIn, signUp, signInWithGoogle, startPreview } = useAuth();
   const [mode, setMode] = useState<'in' | 'up'>('in');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -30,7 +30,7 @@ export default function SignIn() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <Text style={styles.wordmark}>
-        RUN<Text style={{ color: P.rose }}>·</Text>IT
+        Mile<Text style={{ color: P.rose }}>s</Text>
       </Text>
       <Text style={styles.subtitle}>
         {mode === 'in' ? 'Sign in to claim the city' : 'Create your account'}
@@ -75,9 +75,12 @@ export default function SignIn() {
         style={{ marginTop: 8, marginBottom: 10 }}
       />
 
+      <SecondaryButton label="Continue with Google" onPress={() => signInWithGoogle()} />
+
       <SecondaryButton
         label={mode === 'in' ? 'New here? Create account' : 'Have account? Sign in'}
         onPress={() => setMode(mode === 'in' ? 'up' : 'in')}
+        style={{ marginTop: 10 }}
       />
 
       {Platform.OS === 'web' && (

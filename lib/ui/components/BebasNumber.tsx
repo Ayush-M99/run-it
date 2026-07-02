@@ -24,7 +24,7 @@ export default function BebasNumber({
   suffix = '',
   size = 'title',
 }: BebasNumberProps) {
-  const { type } = useTheme();
+  const { type, motion } = useTheme();
   const numericValue = typeof value === 'number' ? value : parseFloat(String(value)) || 0;
   const isNumeric = typeof value === 'number';
 
@@ -34,8 +34,11 @@ export default function BebasNumber({
   useEffect(() => {
     if (!animate || !isNumeric) return;
     progress.value = 0;
-    progress.value = withTiming(numericValue, { duration: 1200, easing: Easing.out(Easing.cubic) });
-  }, [animate, numericValue, isNumeric, progress]);
+    progress.value = withTiming(numericValue, {
+      duration: motion.duration.count,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [animate, numericValue, isNumeric, progress, motion]);
 
   useAnimatedReaction(
     () => Math.round(progress.value),

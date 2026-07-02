@@ -9,6 +9,7 @@ create extension if not exists pgcrypto;
 create table if not exists profiles (
   user_id uuid primary key references auth.users on delete cascade,
   display_name text not null,
+  marker_color text,
   created_at timestamptz not null default now()
 );
 
@@ -44,6 +45,7 @@ create table if not exists region_scores (
   distance_m numeric not null default 0,
   points int not null default 0,
   primary key (region_id, user_id, date),
+  -- FK to profiles lets PostgREST resolve the join in leaderboard queries.
   constraint region_scores_profile_fkey foreign key (user_id) references profiles(user_id) on delete cascade
 );
 create index if not exists region_scores_lookup

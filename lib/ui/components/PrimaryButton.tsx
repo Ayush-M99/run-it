@@ -1,5 +1,5 @@
 import React from 'react';
-import { TouchableOpacity, Text, StyleSheet, ActivityIndicator, ViewStyle } from 'react-native';
+import { Pressable, Text, StyleSheet, ActivityIndicator, ViewStyle } from 'react-native';
 import { useTheme } from '../ThemeProvider';
 
 interface PrimaryButtonProps {
@@ -19,20 +19,24 @@ export default function PrimaryButton({
   danger,
   style,
 }: PrimaryButtonProps) {
-  const { palette, radii } = useTheme();
+  const { palette, radii, type, motion } = useTheme();
   const bg = danger ? palette.red : palette.blue;
   const fg = palette.white;
 
   return (
-    <TouchableOpacity
-      style={[
+    <Pressable
+      style={({ pressed }) => [
         styles.btn,
-        { backgroundColor: bg, borderRadius: radii.md, opacity: disabled ? 0.55 : 1 },
+        {
+          backgroundColor: bg,
+          borderRadius: radii.md,
+          opacity: disabled ? 0.55 : pressed ? motion.press.opacity : 1,
+        },
+        pressed && !disabled && { transform: [{ scale: motion.press.scale }] },
         style,
       ]}
       onPress={onPress}
       disabled={disabled || loading}
-      activeOpacity={0.82}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
@@ -40,13 +44,12 @@ export default function PrimaryButton({
       {loading ? (
         <ActivityIndicator color={fg} />
       ) : (
-        <Text style={[styles.label, { color: fg }]}>{label}</Text>
+        <Text style={[type.button, { color: fg }]}>{label}</Text>
       )}
-    </TouchableOpacity>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   btn: { paddingVertical: 15, paddingHorizontal: 24, alignItems: 'center' },
-  label: { fontFamily: 'SpaceGrotesk-Bold', fontSize: 16, letterSpacing: 0.2 },
 });

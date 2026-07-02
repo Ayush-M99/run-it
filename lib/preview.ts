@@ -10,6 +10,7 @@
 // in without casting.
 
 import type { Session } from '@supabase/supabase-js';
+import type { Marathon, Registration, HeatCell } from './types';
 
 // The id baked into the preview session in lib/auth.tsx — "me" in preview.
 export const PREVIEW_USER_ID = '550e8400-e29b-41d4-a716-446655440000';
@@ -29,34 +30,137 @@ export type PreviewOwner = {
   display_name: string;
 };
 
-// Square polygon centred on (cx, cy) with half-edge `h` degrees.
-function square(cx: number, cy: number, h: number): GeoJSON.Polygon {
-  return {
-    type: 'Polygon',
-    coordinates: [
-      [
-        [cx - h, cy - h],
-        [cx + h, cy - h],
-        [cx + h, cy + h],
-        [cx - h, cy + h],
-        [cx - h, cy - h],
-      ],
-    ],
-  };
+// Irregular polygon from an explicit [lng,lat] ring (auto-closed).
+function poly(pts: [number, number][]): GeoJSON.Polygon {
+  const first = pts[0];
+  const last = pts[pts.length - 1];
+  const ring = first[0] === last[0] && first[1] === last[1] ? pts : [...pts, first];
+  return { type: 'Polygon', coordinates: [ring] };
 }
 
-const H = 0.0085;
+// Manipal, Karnataka — uneven, land-only regions over popular runnable spots.
+// Avoids water: Arabian Sea (west, lng<74.703), Manipal Lake, Swarna River.
 export const PREVIEW_REGIONS: PreviewRegion[] = [
-  { id: 101, name: 'Harbor Loop', geom: square(-74.02, 40.7, H) },
-  { id: 102, name: 'Market Mile', geom: square(-74.0, 40.7, H) },
-  { id: 103, name: 'River Ward', geom: square(-73.98, 40.7, H) },
-  { id: 104, name: 'Old Town', geom: square(-74.02, 40.72, H) },
-  { id: 105, name: 'Parkside', geom: square(-74.0, 40.72, H) },
-  { id: 106, name: 'North Grid', geom: square(-73.98, 40.72, H) },
+  {
+    id: 101,
+    name: 'End Point',
+    geom: poly([
+      [74.7785, 13.3548],
+      [74.7808, 13.3545],
+      [74.7815, 13.356],
+      [74.78, 13.3572],
+      [74.7783, 13.3566],
+      [74.7778, 13.3556],
+    ]),
+  },
+  {
+    id: 102,
+    name: 'MIT Campus',
+    geom: poly([
+      [74.7885, 13.3475],
+      [74.7945, 13.347],
+      [74.7965, 13.3505],
+      [74.794, 13.3535],
+      [74.7895, 13.3525],
+      [74.7878, 13.3498],
+    ]),
+  },
+  {
+    id: 103,
+    name: 'KMC',
+    geom: poly([
+      [74.7815, 13.3508],
+      [74.7855, 13.3505],
+      [74.7868, 13.3528],
+      [74.7848, 13.3545],
+      [74.7818, 13.3538],
+      [74.7808, 13.3522],
+    ]),
+  },
+  {
+    id: 104,
+    name: 'Eeshwar Nagar',
+    geom: poly([
+      [74.7908, 13.3528],
+      [74.7955, 13.3522],
+      [74.7972, 13.3548],
+      [74.795, 13.3568],
+      [74.7912, 13.356],
+      [74.79, 13.3542],
+    ]),
+  },
+  {
+    id: 105,
+    name: 'Tiger Circle',
+    geom: poly([
+      [74.7868, 13.3538],
+      [74.7895, 13.3535],
+      [74.7905, 13.3552],
+      [74.7888, 13.3562],
+      [74.787, 13.3555],
+    ]),
+  },
+  {
+    id: 106,
+    name: 'Marena',
+    geom: poly([
+      [74.7872, 13.3566],
+      [74.7902, 13.3562],
+      [74.7912, 13.3582],
+      [74.7892, 13.3595],
+      [74.787, 13.3585],
+    ]),
+  },
+  {
+    id: 107,
+    name: 'Lake Park',
+    geom: poly([
+      [74.7888, 13.3592],
+      [74.7912, 13.3588],
+      [74.7922, 13.3606],
+      [74.7905, 13.3618],
+      [74.7886, 13.3608],
+    ]),
+  },
+  {
+    id: 108,
+    name: 'Food Street',
+    geom: poly([
+      [74.784, 13.3538],
+      [74.7862, 13.3536],
+      [74.7868, 13.3552],
+      [74.7852, 13.356],
+      [74.7838, 13.355],
+    ]),
+  },
+  {
+    id: 109,
+    name: 'Malpe Beach',
+    geom: poly([
+      [74.7052, 13.348],
+      [74.7072, 13.3478],
+      [74.708, 13.356],
+      [74.7066, 13.3605],
+      [74.705, 13.36],
+      [74.7045, 13.352],
+    ]),
+  },
+  {
+    id: 110,
+    name: 'Udupi Car Street',
+    geom: poly([
+      [74.7478, 13.3388],
+      [74.7515, 13.3384],
+      [74.7528, 13.3408],
+      [74.7508, 13.3425],
+      [74.7476, 13.3418],
+      [74.7468, 13.34],
+    ]),
+  },
 ];
 
-export const PREVIEW_MAP_CENTER: [number, number] = [-74.0, 40.71];
-export const PREVIEW_MAP_ZOOM = 12.4;
+export const PREVIEW_MAP_CENTER: [number, number] = [74.7875, 13.3535];
+export const PREVIEW_MAP_ZOOM = 14;
 
 // Distinct uuids so userColorHex() gives each rival a stable, different colour.
 const RIVALS = {
@@ -76,14 +180,18 @@ function owner(
   return { region_id, user_id, display_name, points, distance_m: points * 10 };
 }
 
-// "me" leads 2 regions today (101, 104) → Profile shows "Leading 2 regions".
+// "me" leads 2 regions today (End Point 101, Tiger Circle 105) → Profile "Leading 2 regions".
 const TODAY: Record<number, PreviewOwner> = {
   101: owner(101, PREVIEW_USER_ID, 'Preview Runner', 420),
   102: owner(102, RIVALS.bex, 'Bex', 370),
   103: owner(103, RIVALS.cam, 'Cam', 280),
-  104: owner(104, PREVIEW_USER_ID, 'Preview Runner', 210),
-  105: owner(105, RIVALS.eli, 'Eli', 180),
-  106: owner(106, RIVALS.fin, 'Fin', 140),
+  104: owner(104, RIVALS.dee, 'Dee', 250),
+  105: owner(105, PREVIEW_USER_ID, 'Preview Runner', 210),
+  106: owner(106, RIVALS.eli, 'Eli', 180),
+  107: owner(107, RIVALS.fin, 'Fin', 140),
+  108: owner(108, RIVALS.bex, 'Bex', 300),
+  109: owner(109, RIVALS.cam, 'Cam', 160),
+  110: owner(110, RIVALS.eli, 'Eli', 120),
 };
 
 const YESTERDAY: Record<number, PreviewOwner> = {
@@ -92,7 +200,11 @@ const YESTERDAY: Record<number, PreviewOwner> = {
   103: owner(103, PREVIEW_USER_ID, 'Preview Runner', 300),
   104: owner(104, RIVALS.dee, 'Dee', 250),
   105: owner(105, RIVALS.eli, 'Eli', 220),
-  106: owner(106, PREVIEW_USER_ID, 'Preview Runner', 160),
+  106: owner(106, RIVALS.fin, 'Fin', 190),
+  107: owner(107, PREVIEW_USER_ID, 'Preview Runner', 160),
+  108: owner(108, RIVALS.cam, 'Cam', 240),
+  109: owner(109, RIVALS.eli, 'Eli', 175),
+  110: owner(110, RIVALS.dee, 'Dee', 130),
 };
 
 export function previewOwners(view: 'today' | 'yesterday'): Record<number, PreviewOwner> {
@@ -167,14 +279,147 @@ function daysAgo(d: number, h: number, m: number): string {
 
 // ── run / summary ────────────────────────────────────────────────────────────
 
-// A pleasant looping route near Harbor Loop for the simulate-run + summary card.
+// A pleasant looping route around End Point, Manipal for the simulate-run + summary card.
 export const PREVIEW_RUN_COORDS: [number, number][] = Array.from({ length: 28 }, (_, i) => {
   const t = (i / 27) * Math.PI * 2;
-  return [-74.02 + Math.cos(t) * 0.006 + i * 0.00018, 40.7 + Math.sin(t) * 0.0042] as [
+  return [74.7796 + Math.cos(t) * 0.0014 + i * 0.000015, 13.3558 + Math.sin(t) * 0.001] as [
     number,
     number,
   ];
 });
+
+// ── marathons (BookMyShow demo data — real Indian events across cities) ────────
+export const PREVIEW_MARATHONS: Marathon[] = [
+  {
+    id: 'mar-tmm',
+    organizer_id: 'org-procam',
+    title: 'Tata Mumbai Marathon',
+    city: 'Mumbai',
+    venue: 'CSMT',
+    start_at: '2027-01-17T04:40:00Z',
+    distances: [
+      { label: 'Full', km: 42.2, price_inr: 2500 },
+      { label: 'Half', km: 21.1, price_inr: 1800 },
+      { label: '10K', km: 10, price_inr: 1000 },
+    ],
+    price_inr: 1000,
+    capacity: 55000,
+    banner_url: null,
+    description: "India's largest marathon — a fast, iconic loop through south Mumbai.",
+    status: 'published',
+  },
+  {
+    id: 'mar-tcs10k',
+    organizer_id: 'org-procam',
+    title: 'TCS World 10K Bengaluru',
+    city: 'Bengaluru',
+    venue: 'Sree Kanteerava Stadium',
+    start_at: '2027-05-16T02:30:00Z',
+    distances: [
+      { label: '10K', km: 10, price_inr: 1100 },
+      { label: 'Open 5K', km: 5, price_inr: 700 },
+    ],
+    price_inr: 700,
+    capacity: 28000,
+    banner_url: null,
+    description: 'The world’s richest 10K, through the heart of Bengaluru.',
+    status: 'published',
+  },
+  {
+    id: 'mar-adhm',
+    organizer_id: 'org-procam',
+    title: 'Vedanta Delhi Half Marathon',
+    city: 'New Delhi',
+    venue: 'Jawaharlal Nehru Stadium',
+    start_at: '2026-10-18T03:00:00Z',
+    distances: [
+      { label: 'Half', km: 21.1, price_inr: 1600 },
+      { label: '10K', km: 10, price_inr: 1000 },
+    ],
+    price_inr: 1000,
+    capacity: 35000,
+    banner_url: null,
+    description: 'A flat, fast half marathon past Delhi’s landmarks.',
+    status: 'published',
+  },
+  {
+    id: 'mar-manipal',
+    organizer_id: 'org-mahe',
+    title: 'Manipal Marena Run',
+    city: 'Manipal',
+    venue: 'Marena, MAHE',
+    start_at: '2026-12-06T01:30:00Z',
+    distances: [
+      { label: '10K', km: 10, price_inr: 500 },
+      { label: '5K Fun', km: 5, price_inr: 300 },
+    ],
+    price_inr: 300,
+    capacity: 3000,
+    banner_url: null,
+    description: 'Campus run around End Point and the lake — students & locals welcome.',
+    status: 'published',
+  },
+  {
+    id: 'mar-tmc',
+    organizer_id: 'org-ttn',
+    title: 'Kaveri Trail Marathon',
+    city: 'Mysuru',
+    venue: 'Ranganathittu',
+    start_at: '2026-09-27T01:00:00Z',
+    distances: [
+      { label: 'Full', km: 42.2, price_inr: 1500 },
+      { label: 'Half', km: 21.1, price_inr: 1200 },
+    ],
+    price_inr: 1200,
+    capacity: 2000,
+    banner_url: null,
+    description: 'A scenic trail run along the Kaveri and a bird sanctuary.',
+    status: 'published',
+  },
+];
+
+const PREVIEW_REGISTRATIONS: Registration[] = [
+  {
+    id: 'reg-1',
+    marathon_id: 'mar-manipal',
+    ticket_type: '10K',
+    amount_inr: 500,
+    status: 'confirmed',
+    created_at: daysAgo(3, 9, 0),
+  },
+];
+
+// Mock run-density around the Manipal core for the heatmap demo.
+export function previewHeatmap(): HeatCell[] {
+  const centers: [number, number, number][] = [
+    [74.7796, 13.3558, 9],
+    [74.7885, 13.3547, 7],
+    [74.7927, 13.351, 6],
+    [74.784, 13.3525, 5],
+    [74.786, 13.354, 4],
+  ];
+  const cells: HeatCell[] = [];
+  for (const [lng, lat, w] of centers) {
+    for (let i = 0; i < 8; i++) {
+      cells.push({
+        lng: lng + (Math.random() - 0.5) * 0.004,
+        lat: lat + (Math.random() - 0.5) * 0.004,
+        weight: Math.max(1, Math.round(w * Math.random())),
+      });
+    }
+  }
+  return cells;
+}
+
+export function previewMarathons(): Marathon[] {
+  return PREVIEW_MARATHONS;
+}
+export function previewMarathon(id: string): Marathon | undefined {
+  return PREVIEW_MARATHONS.find((m) => m.id === id);
+}
+export function previewRegistrations(): Registration[] {
+  return PREVIEW_REGISTRATIONS;
+}
 
 export function previewRunParams() {
   const distanceM = 3120;
@@ -185,5 +430,7 @@ export function previewRunParams() {
     pointCount: PREVIEW_RUN_COORDS.length,
     coords: PREVIEW_RUN_COORDS,
     userId: PREVIEW_USER_ID,
+    // The mock route loops around End Point (101), which "me" leads today.
+    claimedRegions: ['End Point'],
   };
 }

@@ -1,17 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { View, Text, FlatList, StyleSheet } from 'react-native';
-import { supabase } from '../lib/supabase';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../lib/auth';
 import { useTheme } from '../lib/ui';
 import { Surface, ScoreboardRow, CountdownBadge } from '../lib/ui/components';
-import { isPreview, previewLeaderboard } from '../lib/preview';
-
-type Row = {
-  user_id: string;
-  display_name: string;
-  points: number;
-  distance_m: number;
-};
+import { isPreview } from '../lib/preview';
+import { useLeaderboard } from '../lib/hooks/queries';
+import { useSupabaseChannel } from '../lib/hooks/useSupabaseChannel';
 
 export default function Leaderboard({
   regionId,
@@ -23,68 +18,27 @@ export default function Leaderboard({
   const { session } = useAuth();
   const preview = isPreview(session);
   const { palette } = useTheme();
-  const [rows, setRows] = useState<Row[]>(preview ? previewLeaderboard(regionId) : []);
-  const [loading, setLoading] = useState(!preview);
-  const flashedRef = useRef<string | null>(null);
-  const [flashId, setFlashId] = useState<string | null>(null);
   const today = new Date().toISOString().slice(0, 10);
+  const queryClient = useQueryClient();
 
-  const load = useCallback(
-    async (updatedUserId?: string) => {
-      const { data, error } = await supabase
-        .from('region_scores')
-        .select('user_id,points,distance_m,profiles!inner(display_name)')
-        .eq('region_id', regionId)
-        .eq('date', today)
-        .order('points', { ascending: false })
-        .limit(20);
-      if (error) {
-        setLoading(false);
-        return;
-      }
-      type RawRow = {
-        user_id: string;
-        points: number;
-        distance_m: number;
-        profiles: { display_name: string };
-      };
-      const next: Row[] = ((data ?? []) as unknown as RawRow[]).map((r) => ({
-        user_id: r.user_id,
-        display_name: r.profiles?.display_name ?? 'unknown',
-        points: r.points,
-        distance_m: r.distance_m,
-      }));
-      setRows(next);
-      setLoading(false);
-      if (updatedUserId) {
-        setFlashId(updatedUserId);
-        flashedRef.current = updatedUserId;
+  const { data: rows = [], isLoading } = useLeaderboard(regionId, today, preview);
+  const [flashId, setFlashId] = useState<string | null>(null);
+
+  // Realtime: invalidate the cached board and flash the row that changed.
+  useSupabaseChannel(
+    preview ? null : `region_scores:${regionId}:${today}`,
+    { table: 'region_scores', filter: `region_id=eq.${regionId}` },
+    (payload) => {
+      const uid = (payload.new as { user_id?: string })?.user_id;
+      queryClient.invalidateQueries({ queryKey: ['leaderboard', regionId, today, preview] });
+      if (uid) {
+        setFlashId(uid);
         setTimeout(() => setFlashId(null), 700);
       }
     },
-    [regionId, today],
   );
 
-  useEffect(() => {
-    if (preview) return; // mock rows seeded into state
-    load();
-    const channel = supabase
-      .channel(`region_scores:${regionId}:${today}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'region_scores',
-          filter: `region_id=eq.${regionId}`,
-        },
-        (payload) => load((payload.new as any)?.user_id),
-      )
-      .subscribe();
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [load, regionId, today, preview]);
+  const loading = isLoading && rows.length === 0;
 
   return (
     <View style={[styles.root, { backgroundColor: palette.bg }]}>

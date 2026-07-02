@@ -105,7 +105,7 @@ export async function startRun(): Promise<{ ok: boolean; reason?: string }> {
     distanceInterval: 5,
     showsBackgroundLocationIndicator: true,
     foregroundService: {
-      notificationTitle: 'Run-It is tracking your run',
+      notificationTitle: 'Miles is tracking your run',
       notificationBody: 'Tap to return to the app.',
       notificationColor: '#1A1A2E',
     },

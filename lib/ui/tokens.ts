@@ -34,6 +34,21 @@ export const darkPalette = {
   white: '#FFFFFF',
   ink: '#0A0E16', // darkest — for text on gold/light buttons
 
+  // ── semantic extras (themed; used by maps, overlays, tokens) ─
+  scrim: 'rgba(4,6,11,0.55)', // modal / bottom-sheet backdrop
+  tokenRing: '#FFFFFF', // ring separating a player token from its surface
+  coinEmpty: 'rgba(255,255,255,0.14)', // unfilled coin pip
+  mapNeutral: '#5B9BD5', // unowned region fill + outline
+  mapMine: '#FFD84A', // "you own this" ring on the map (mirrors gold)
+  mapRoute: '#FB4D7D', // run polyline default on the map (mirrors rose)
+  // Map pins are colored teardrops floating over the basemap, so their
+  // dark disc + white face read in BOTH themes — these stay constant.
+  pinFace: 'rgba(8,11,18,0.5)', // dark disc behind a pin's initial
+  pinSubBg: 'rgba(8,11,18,0.74)', // pin sub-label pill background
+  pinBorder: 'rgba(255,255,255,0.12)', // pin sub-label pill border
+  onPin: '#FFFFFF', // text + inset stroke on colored pins
+  pinNeutral: '#AEB7CC', // "runners nearby" tag when the user hasn't set a color
+
   // ── legacy aliases (dark-mapped; being phased out) ────────
   cream: '#141A28',
   parchment: '#0A0E16',
@@ -83,6 +98,18 @@ export const lightPalette: typeof darkPalette = {
   water: '#A8D8EA',
   white: '#FFFFFF',
   ink: '#0A0E16',
+
+  scrim: 'rgba(20,26,36,0.32)',
+  tokenRing: '#FFFFFF',
+  coinEmpty: 'rgba(20,26,36,0.12)',
+  mapNeutral: '#3B6FA0',
+  mapMine: '#D99A24',
+  mapRoute: '#E11D48',
+  pinFace: 'rgba(8,11,18,0.5)',
+  pinSubBg: 'rgba(8,11,18,0.74)',
+  pinBorder: 'rgba(255,255,255,0.12)',
+  onPin: '#FFFFFF',
+  pinNeutral: '#556070',
 
   cream: '#FFFFFF',
   parchment: '#EEF1F5',
@@ -152,4 +179,19 @@ export const z = {
   toast: 20,
   card: 30,
   modal: 40,
+} as const;
+
+// Motion — one source of truth for timing. Durations in ms; pair with
+// Easing.out(Easing.cubic) for enters and Easing.inOut(Easing.ease) for loops.
+// 150–300ms for micro-interactions; ~1200ms for the score count-up.
+export const motion = {
+  duration: {
+    instant: 100,
+    fast: 150,
+    base: 220,
+    slow: 320,
+    count: 1200,
+    pulse: 1500,
+  },
+  press: { scale: 0.97, opacity: 0.9 },
 } as const;

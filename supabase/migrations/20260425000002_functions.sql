@@ -123,8 +123,14 @@ declare
   v_count int;
 begin
   with ranked as (
+    -- Tie-break MUST match current_region_leaders (points desc, distance_m desc,
+    -- user_id) so the live leader the map shows all day is the same user the
+    -- midnight snapshot records as the winner.
     select region_id, user_id, points,
-           row_number() over (partition by region_id order by points desc, user_id) as rk
+           row_number() over (
+             partition by region_id
+             order by points desc, distance_m desc, user_id
+           ) as rk
     from region_scores
     where date = p_date and points > 0
   )

@@ -1,28 +1,25 @@
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
-import { supabase } from '../lib/supabase';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useQueryClient } from '@tanstack/react-query';
 import { userColorHex } from '../lib/colors';
 import { useAuth } from '../lib/auth';
 import { useTheme } from '../lib/ui';
-import { ChallengeCard, TerritoryMap } from '../lib/ui/components';
+import { ChallengeCard, StatusChip, TerritoryMap } from '../lib/ui/components';
 import type { TerritoryMarker } from '../lib/ui/components';
+import { useRunnerPresence } from '../lib/hooks/usePresence';
 import { MAP_FALLBACK_CENTER, MAP_DEFAULT_ZOOM } from '../lib/ui/mapStyle';
+import { isPreview, PREVIEW_MAP_CENTER, PREVIEW_MAP_ZOOM } from '../lib/preview';
+import type { TerritoryOwner } from '../lib/types';
 import {
-  isPreview,
-  PREVIEW_REGIONS,
-  previewOwners,
-  PREVIEW_MAP_CENTER,
-  PREVIEW_MAP_ZOOM,
-} from '../lib/preview';
-
-type RegionRow = { id: number; name: string; geom: GeoJSON.Polygon };
-type TerritoryOwner = {
-  region_id: number;
-  user_id: string;
-  points: number;
-  distance_m?: number;
-  display_name?: string;
-};
+  useRegions,
+  useTodayLeaders,
+  useYesterdayWinners,
+  useOwnerNames,
+  useHeatmap,
+} from '../lib/hooks/queries';
+import { useSupabaseChannel } from '../lib/hooks/useSupabaseChannel';
 
 function centroid(poly: GeoJSON.Polygon): [number, number] {
   const ring = poly.coordinates[0];
@@ -36,6 +33,12 @@ function centroid(poly: GeoJSON.Polygon): [number, number] {
   return [x / n, y / n];
 }
 
+function byRegion(arr: TerritoryOwner[]): Record<number, TerritoryOwner> {
+  const map: Record<number, TerritoryOwner> = {};
+  for (const o of arr) map[o.region_id] = o;
+  return map;
+}
+
 export default function MapHome({
   onRegionTap,
 }: {
@@ -44,103 +47,46 @@ export default function MapHome({
   const { session } = useAuth();
   const preview = isPreview(session);
   const { palette, mode } = useTheme();
-  const [regions, setRegions] = useState<RegionRow[]>(preview ? PREVIEW_REGIONS : []);
-  const [yesterdayWinners, setYesterdayWinners] = useState<Record<number, TerritoryOwner>>(
-    preview ? previewOwners('yesterday') : {},
-  );
-  const [todayLeaders, setTodayLeaders] = useState<Record<number, TerritoryOwner>>(
-    preview ? previewOwners('today') : {},
-  );
-  const [loading, setLoading] = useState(!preview);
-  const [view, setView] = useState<'today' | 'yesterday'>('today');
-  const [names, setNames] = useState<Record<string, string>>({});
+  const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
 
+  const today = new Date().toISOString().slice(0, 10);
+  const yesterdayDate = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+
+  const { data: regions = [], isLoading: loading } = useRegions(preview);
+  const { data: todayArr = [] } = useTodayLeaders(today, preview);
+  const { data: yesterdayArr = [] } = useYesterdayWinners(yesterdayDate, preview);
+
+  const [view, setView] = useState<'today' | 'yesterday'>('today');
+  const [heatOn, setHeatOn] = useState(false);
   const [cardVisible, setCardVisible] = useState(false);
   const [cardRegion, setCardRegion] = useState<{ id: number; name: string } | null>(null);
 
-  useEffect(() => {
-    if (preview) return;
-    let cancelled = false;
-    (async () => {
-      const { data: rs, error } = await supabase.rpc('regions_as_geojson');
-      if (cancelled) return;
-      if (error) {
-        setLoading(false);
-        return;
-      }
-      const parsed: RegionRow[] = (rs as Array<{ id: number; name: string; geojson: string }>).map(
-        (r) => ({ id: r.id, name: r.name, geom: JSON.parse(r.geojson) as GeoJSON.Polygon }),
-      );
-      setRegions(parsed);
+  // Manipal-area bbox for the run heatmap.
+  const { data: heat = [] } = useHeatmap(
+    preview,
+    [74.7, 13.33, 74.8, 13.37] as [number, number, number, number],
+    heatOn,
+  );
 
-      const yesterday = new Date();
-      yesterday.setDate(yesterday.getDate() - 1);
-      const { data: ws } = await supabase
-        .from('daily_region_winners')
-        .select('region_id,user_id,points')
-        .eq('date', yesterday.toISOString().slice(0, 10));
-      if (cancelled) return;
-      const byRegion: Record<number, TerritoryOwner> = {};
-      for (const w of (ws ?? []) as TerritoryOwner[]) byRegion[w.region_id] = w;
-      setYesterdayWinners(byRegion);
-      setLoading(false);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [preview]);
+  // Realtime: today's scores change → refresh the cached today-leaders.
+  useSupabaseChannel(
+    preview ? null : `map-current-leaders:${today}`,
+    { table: 'region_scores', filter: `date=eq.${today}` },
+    () => queryClient.invalidateQueries({ queryKey: ['todayLeaders', today, preview] }),
+  );
 
-  useEffect(() => {
-    if (preview) return;
-    let cancelled = false;
-    const today = new Date().toISOString().slice(0, 10);
-    async function loadTodayLeaders() {
-      const { data, error } = await supabase.rpc('current_region_leaders', { p_date: today });
-      if (cancelled || error) return;
-      const byRegion: Record<number, TerritoryOwner> = {};
-      for (const leader of (data ?? []) as TerritoryOwner[]) byRegion[leader.region_id] = leader;
-      setTodayLeaders(byRegion);
-    }
-    loadTodayLeaders();
-    const channel = supabase
-      .channel(`map-current-leaders:${today}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'region_scores', filter: `date=eq.${today}` },
-        () => loadTodayLeaders(),
-      )
-      .subscribe();
-    return () => {
-      cancelled = true;
-      supabase.removeChannel(channel);
-    };
-  }, [preview]);
-
+  const todayLeaders = useMemo(() => byRegion(todayArr), [todayArr]);
+  const yesterdayWinners = useMemo(() => byRegion(yesterdayArr), [yesterdayArr]);
   const owners = view === 'today' ? todayLeaders : yesterdayWinners;
 
-  // resolve owner display names (RPC/winner rows have no name)
-  useEffect(() => {
-    if (preview) return;
-    const ids = Array.from(
-      new Set(
-        [...Object.values(todayLeaders), ...Object.values(yesterdayWinners)].map((o) => o.user_id),
-      ),
-    ).filter((id) => !(id in names));
-    if (ids.length === 0) return;
-    supabase
-      .from('profiles')
-      .select('user_id,display_name')
-      .in('user_id', ids)
-      .then(({ data }) => {
-        if (!data) return;
-        setNames((prev) => {
-          const next = { ...prev };
-          for (const p of data as Array<{ user_id: string; display_name: string }>)
-            next[p.user_id] = p.display_name;
-          return next;
-        });
-      });
-  }, [todayLeaders, yesterdayWinners, preview, names]);
+  // Resolve display names for all owners (RPC/winner rows have none). Preview
+  // owners already carry names, so skip the query there.
+  const ownerIds = useMemo(
+    () => Array.from(new Set([...todayArr, ...yesterdayArr].map((o) => o.user_id))),
+    [todayArr, yesterdayArr],
+  );
+  const { data: names = {} } = useOwnerNames(preview ? [] : ownerIds);
 
   const ownerName = (o: TerritoryOwner) =>
     o.display_name ?? names[o.user_id] ?? (preview ? 'Runner' : '…');
@@ -158,6 +104,7 @@ export default function MapHome({
           name: r.name,
           fillColor: owner ? userColorHex(owner.user_id) : palette.muted,
           isMine,
+          captureLabel: owner ? ownerName(owner) : '',
         },
         geometry: r.geom,
       };
@@ -179,6 +126,8 @@ export default function MapHome({
         initial: (nm || '?').slice(0, 1).toUpperCase(),
         sub: String(o.points),
         isMine: !!session && o.user_id === session.user.id,
+        // Today's leaders are "live" (pulse); yesterday's snapshot is static.
+        live: view === 'today',
       };
     });
 
@@ -190,6 +139,25 @@ export default function MapHome({
 
   const cardOwner = cardRegion ? owners[cardRegion.id] : undefined;
 
+  // Top-center status chip: runners nearby + how many regions you hold today.
+  const presence = useRunnerPresence({
+    userId: session?.user.id,
+    active: false,
+    optIn: false,
+    enabled: !preview,
+  });
+  const myLeadCount = useMemo(
+    () => todayArr.filter((o) => !!session && o.user_id === session.user.id).length,
+    [todayArr, session],
+  );
+  const nearbyN = preview ? 4 : presence.nearby;
+  const statusMessages = [
+    `${nearbyN} ${nearbyN === 1 ? 'runner' : 'runners'} nearby`,
+    ...(myLeadCount > 0
+      ? [`You hold ${myLeadCount} ${myLeadCount === 1 ? 'region' : 'regions'} today`]
+      : []),
+  ];
+
   return (
     <View style={[styles.root, { backgroundColor: palette.bg }]}>
       <TerritoryMap
@@ -199,6 +167,7 @@ export default function MapHome({
         zoom={preview ? PREVIEW_MAP_ZOOM : MAP_DEFAULT_ZOOM}
         regions={regions.length > 0 ? fc : null}
         markers={markers}
+        heatCells={heatOn ? heat : undefined}
         onRegionPress={(id, name) => {
           setCardRegion({ id, name });
           setCardVisible(true);
@@ -206,9 +175,9 @@ export default function MapHome({
       />
 
       {/* floating header */}
-      <View style={styles.header} pointerEvents="box-none">
+      <View style={[styles.header, { paddingTop: insets.top + 16 }]} pointerEvents="box-none">
         <Text style={[styles.brand, { color: palette.text }]}>
-          RUN<Text style={{ color: palette.rose }}>·</Text>IT
+          Mile<Text style={{ color: palette.rose }}>s</Text>
         </Text>
         <View
           style={[styles.toggle, { backgroundColor: palette.glass, borderColor: palette.line }]}
@@ -221,6 +190,38 @@ export default function MapHome({
           />
         </View>
       </View>
+
+      <StatusChip messages={statusMessages} top={100} />
+
+      <TouchableOpacity
+        onPress={() => setHeatOn((v) => !v)}
+        style={[
+          styles.heatPill,
+          {
+            top: insets.top + 100,
+            backgroundColor: heatOn ? palette.rose : palette.glass,
+            borderColor: heatOn ? palette.rose : palette.line,
+          },
+        ]}
+        accessibilityRole="button"
+        accessibilityLabel="Toggle run heatmap"
+        accessibilityState={{ selected: heatOn }}
+      >
+        <MaterialCommunityIcons
+          name="fire"
+          size={13}
+          color={heatOn ? palette.white : palette.muted}
+        />
+        <Text
+          style={{
+            color: heatOn ? palette.white : palette.muted,
+            fontFamily: 'Inter-Bold',
+            fontSize: 11,
+          }}
+        >
+          Heat
+        </Text>
+      </TouchableOpacity>
 
       {loading && (
         <View style={[styles.badge, { backgroundColor: palette.glass, borderColor: palette.line }]}>
@@ -244,6 +245,7 @@ export default function MapHome({
         regionName={cardRegion?.name ?? ''}
         ownerUserId={cardOwner?.user_id}
         ownerName={cardOwner ? ownerName(cardOwner) : undefined}
+        isMine={!!session && !!cardOwner && cardOwner.user_id === session.user.id}
         points={cardOwner?.points}
         distanceKm={cardOwner?.distance_m != null ? cardOwner.distance_m / 1000 : undefined}
         onOpenLeaderboard={() => {
@@ -326,6 +328,18 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   badgeText: { fontFamily: 'Inter', fontSize: 13 },
+  heatPill: {
+    position: 'absolute',
+    top: 100,
+    left: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
   emptyBadge: {
     position: 'absolute',
     bottom: 110,

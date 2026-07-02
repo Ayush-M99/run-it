@@ -16,6 +16,8 @@ interface ChallengeCardProps {
   ownerName?: string;
   points?: number;
   distanceKm?: number;
+  /** True when the signed-in user currently holds this region. */
+  isMine?: boolean;
   onOpenLeaderboard: () => void;
   onDismiss: () => void;
 }
@@ -27,6 +29,7 @@ export default function ChallengeCard({
   ownerName,
   points,
   distanceKm,
+  isMine = false,
   onOpenLeaderboard,
   onDismiss,
 }: ChallengeCardProps) {
@@ -58,7 +61,10 @@ export default function ChallengeCard({
 
   return (
     <>
-      <Pressable style={styles.backdrop} onPress={onDismiss} />
+      <Pressable
+        style={[styles.backdrop, { backgroundColor: palette.scrim }]}
+        onPress={onDismiss}
+      />
       <Animated.View
         style={[
           styles.card,
@@ -77,7 +83,9 @@ export default function ChallengeCard({
         <View style={styles.header}>
           {ownerUserId && <PlayerToken userId={ownerUserId} label={ownerName} size="sm" />}
           <View style={{ flex: 1 }}>
-            <Text style={[styles.category, { color: palette.rose }]}>Territory</Text>
+            <Text style={[styles.category, { color: isMine ? palette.gold : palette.rose }]}>
+              {isMine ? 'You hold this' : 'Territory'}
+            </Text>
             <Text style={[styles.regionName, { color: palette.text }]}>{regionName}</Text>
           </View>
         </View>
@@ -86,10 +94,19 @@ export default function ChallengeCard({
           <View
             style={[
               styles.statRow,
-              { backgroundColor: palette.surfaceAlt, borderRadius: radii.md },
+              {
+                backgroundColor: palette.surfaceAlt,
+                borderRadius: radii.md,
+                borderWidth: isMine ? 1 : 0,
+                borderColor: palette.gold,
+              },
             ]}
           >
-            <StatChip label="Leader" value={ownerName ?? 'Runner'} color={palette.text} />
+            <StatChip
+              label="Leader"
+              value={isMine ? 'You' : (ownerName ?? 'Runner')}
+              color={isMine ? palette.gold : palette.text}
+            />
             {points != null && (
               <StatChip label="Points" value={String(points)} color={palette.blueText} />
             )}
@@ -146,7 +163,6 @@ function StatChip({ label, value, color }: { label: string; value: string; color
 const styles = StyleSheet.create({
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(4,6,11,0.55)',
   },
   card: {
     position: 'absolute',

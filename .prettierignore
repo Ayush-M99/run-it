@@ -8,3 +8,6 @@ package-lock.json
 supabase/.branches/
 supabase/.temp/
 screenshots/
+# Generated design-system preview cards (synced to Claude Design); the strict
+# first-line @dsCard marker must not be reflowed by Prettier.
+design/claude-design/

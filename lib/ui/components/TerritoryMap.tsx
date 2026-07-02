@@ -8,6 +8,8 @@ import React from 'react';
 import type { ViewStyle } from 'react-native';
 import { Map, Camera, GeoJSONSource, Layer, UserLocation } from '@maplibre/maplibre-react-native';
 import { cartoRasterStyle, MAP_FALLBACK_CENTER, MAP_DEFAULT_ZOOM } from '../mapStyle';
+import { darkPalette, lightPalette } from '../tokens';
+import type { HeatCell } from '../../types';
 
 export interface TerritoryMarker {
   id: number;
@@ -18,6 +20,8 @@ export interface TerritoryMarker {
   initial: string;
   sub?: string;
   isMine?: boolean;
+  /** Today's #1 leader for this region — gets a soft glow. */
+  live?: boolean;
 }
 
 export interface TerritoryMapProps {
@@ -35,6 +39,19 @@ export interface TerritoryMapProps {
   routeColor?: string;
   followUser?: boolean;
   showUser?: boolean;
+  /** Coarse run-density cells to render as a soft heat layer. */
+  heatCells?: HeatCell[];
+}
+
+function heatToFC(cells: HeatCell[]): GeoJSON.FeatureCollection {
+  return {
+    type: 'FeatureCollection',
+    features: cells.map((c) => ({
+      type: 'Feature',
+      properties: { w: c.weight },
+      geometry: { type: 'Point', coordinates: [c.lng, c.lat] },
+    })),
+  };
 }
 
 function markersToFC(markers: TerritoryMarker[]): GeoJSON.FeatureCollection {
@@ -43,7 +60,13 @@ function markersToFC(markers: TerritoryMarker[]): GeoJSON.FeatureCollection {
     features: markers.map((m) => ({
       type: 'Feature',
       id: m.id,
-      properties: { regionId: m.id, name: m.name, color: m.color, isMine: !!m.isMine },
+      properties: {
+        regionId: m.id,
+        name: m.name,
+        color: m.color,
+        isMine: !!m.isMine,
+        live: !!m.live,
+      },
       geometry: { type: 'Point', coordinates: [m.lng, m.lat] },
     })),
   };
@@ -61,7 +84,10 @@ export default function TerritoryMap({
   routeColor,
   followUser = false,
   showUser = false,
+  heatCells,
 }: TerritoryMapProps) {
+  const pal = theme === 'light' ? lightPalette : darkPalette;
+
   function handlePress(e: {
     features?: GeoJSON.Feature[];
     nativeEvent?: { features?: GeoJSON.Feature[] };
@@ -89,6 +115,22 @@ export default function TerritoryMap({
 
       {showUser && <UserLocation />}
 
+      {heatCells && heatCells.length > 0 && (
+        <GeoJSONSource id="heat" data={heatToFC(heatCells)}>
+          <Layer
+            type="circle"
+            id="heat-circles"
+            source="heat"
+            paint={{
+              'circle-radius': ['interpolate', ['linear'], ['get', 'w'], 1, 8, 10, 26],
+              'circle-color': pal.mapRoute,
+              'circle-opacity': 0.16,
+              'circle-blur': 1,
+            }}
+          />
+        </GeoJSONSource>
+      )}
+
       {regions && regions.features.length > 0 && (
         <GeoJSONSource id="regions" data={regions} onPress={handlePress}>
           <Layer
@@ -103,6 +145,23 @@ export default function TerritoryMap({
             source="regions"
             paint={{ 'line-color': ['get', 'fillColor'], 'line-width': 1, 'line-opacity': 0.5 }}
           />
+          <Layer
+            type="symbol"
+            id="regions-label"
+            source="regions"
+            filter={['!=', ['get', 'captureLabel'], '']}
+            layout={{
+              'text-field': ['get', 'captureLabel'],
+              'text-font': ['Noto Sans Regular'],
+              'text-size': 11,
+              'text-max-width': 8,
+            }}
+            paint={{
+              'text-color': pal.text,
+              'text-halo-color': pal.bg,
+              'text-halo-width': 1.4,
+            }}
+          />
         </GeoJSONSource>
       )}
 
@@ -110,10 +169,33 @@ export default function TerritoryMap({
         <GeoJSONSource id="markers" data={markersToFC(markers)} onPress={handlePress}>
           <Layer
             type="circle"
+            id="markers-shadow"
+            source="markers"
+            paint={{
+              'circle-radius': 11,
+              'circle-color': '#000',
+              'circle-opacity': 0.28,
+              'circle-blur': 0.6,
+              'circle-translate': [0, 3],
+            }}
+          />
+          <Layer
+            type="circle"
+            id="markers-live"
+            source="markers"
+            filter={['==', ['get', 'live'], true]}
+            paint={{
+              'circle-radius': 16,
+              'circle-color': ['get', 'color'],
+              'circle-opacity': 0.22,
+            }}
+          />
+          <Layer
+            type="circle"
             id="markers-ring"
             source="markers"
             filter={['==', ['get', 'isMine'], true]}
-            paint={{ 'circle-radius': 17, 'circle-color': '#FFD84A', 'circle-opacity': 0.25 }}
+            paint={{ 'circle-radius': 17, 'circle-color': pal.mapMine, 'circle-opacity': 0.25 }}
           />
           <Layer
             type="circle"
@@ -123,7 +205,7 @@ export default function TerritoryMap({
               'circle-radius': 9,
               'circle-color': ['get', 'color'],
               'circle-stroke-width': 2.5,
-              'circle-stroke-color': '#FFFFFF',
+              'circle-stroke-color': pal.onPin,
             }}
           />
         </GeoJSONSource>
@@ -135,7 +217,7 @@ export default function TerritoryMap({
             type="line"
             id="run-path-line"
             source="run-path"
-            paint={{ 'line-color': routeColor ?? '#FB4D7D', 'line-width': 6 }}
+            paint={{ 'line-color': routeColor ?? pal.mapRoute, 'line-width': 6 }}
             layout={{ 'line-cap': 'round', 'line-join': 'round' }}
           />
         </GeoJSONSource>

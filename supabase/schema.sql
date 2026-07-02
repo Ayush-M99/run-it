@@ -9,6 +9,7 @@ create extension if not exists pgcrypto;
 create table if not exists profiles (
   user_id uuid primary key references auth.users on delete cascade,
   display_name text not null,
+  marker_color text,
   created_at timestamptz not null default now()
 );
 

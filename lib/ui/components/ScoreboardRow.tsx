@@ -8,6 +8,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useTheme } from '../ThemeProvider';
 import PlayerToken from './PlayerToken';
+import Badge from './Badge';
 
 interface ScoreboardRowProps {
   rank: number;
@@ -49,11 +50,12 @@ export default function ScoreboardRow({
         styles.row,
         {
           borderBottomColor: palette.line,
-          backgroundColor: isMe ? 'rgba(255,216,74,0.10)' : undefined,
+          backgroundColor: isMe ? 'rgba(255,216,74,0.12)' : undefined,
         },
         flashStyle,
       ]}
     >
+      {isMe && <View style={[styles.accent, { backgroundColor: palette.gold }]} />}
       <View
         style={[styles.rankChip, { backgroundColor: palette.surfaceAlt, borderRadius: radii.xs }]}
       >
@@ -67,10 +69,12 @@ export default function ScoreboardRow({
         </Text>
       </View>
       <PlayerToken userId={userId} label={displayName} size="sm" pulse={isMe} />
-      <Text style={[styles.name, { color: palette.text }]} numberOfLines={1}>
-        {displayName}
-        {isMe ? ' (you)' : ''}
-      </Text>
+      <View style={styles.nameWrap}>
+        <Text style={[styles.name, { color: palette.text }]} numberOfLines={1}>
+          {displayName}
+        </Text>
+        {isMe && <Badge label="You" tone="gold" variant="outline" />}
+      </View>
       <View style={{ alignItems: 'flex-end' }}>
         <Text style={[styles.points, { color: palette.blueText, fontFamily: 'SpaceGrotesk-Bold' }]}>
           {points}
@@ -99,7 +103,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   rankText: { fontSize: 18, letterSpacing: 0.5 },
-  name: { flex: 1, fontFamily: 'Inter', fontSize: 14 },
+  accent: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3 },
+  nameWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 7 },
+  name: { flexShrink: 1, fontFamily: 'Inter', fontSize: 14 },
   points: { fontSize: 22, letterSpacing: 0.5 },
   dist: { fontSize: 11, fontFamily: 'Inter', marginTop: 1 },
 });

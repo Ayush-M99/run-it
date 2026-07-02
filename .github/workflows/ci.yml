@@ -33,5 +33,9 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run format:check
+      # Unit tests include the SQL drift gate (supabase/*.sql == migrations/*.sql).
       - run: npm run test:unit
+      # Integration tests load schema.sql + functions.sql into the PostGIS service
+      # (with an auth bootstrap) and exercise process_run, the tie-break, snapshot
+      # idempotence, and a run that misses every region — validating the SQL too.
       - run: npm run test:integration

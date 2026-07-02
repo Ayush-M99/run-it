@@ -1,60 +1,33 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
-import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { userColorHex } from '../lib/colors';
 import { useTheme } from '../lib/ui';
 import { Surface, BebasNumber, SecondaryButton } from '../lib/ui/components';
-import { isPreview, PREVIEW_PROFILE_STATS, PREVIEW_RECENT_RUNS } from '../lib/preview';
+import { isPreview } from '../lib/preview';
+import { useProfileStats, useRecentRuns } from '../lib/hooks/queries';
+import { setMarkerColor } from '../lib/api';
 
-type Stats = {
-  displayName: string;
-  totalRuns: number;
-  totalDistanceM: number;
-  regionsWon: number;
-  regionsLeadingToday: number;
-};
-
-type RunRow = { id: string; started_at: string; distance_m: number };
+const MARKER_SWATCHES = ['#FB4D7D', '#3B82F6', '#34D399', '#FFD84A', '#A78BFA', '#FF7A45'];
 
 export default function Profile() {
   const { session, signOut } = useAuth();
   const preview = isPreview(session);
   const { palette, radii, mode, setMode } = useTheme();
-  const [stats, setStats] = useState<Stats | null>(preview ? PREVIEW_PROFILE_STATS : null);
-  const [recent, setRecent] = useState<RunRow[]>(preview ? PREVIEW_RECENT_RUNS : []);
+  const { data: stats } = useProfileStats(session?.user.id, session?.user.email, preview);
+  const { data: recent = [] } = useRecentRuns(session?.user.id, preview);
+  const [markerColor, setMarkerColorState] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!session || preview) return;
-    const today = new Date().toISOString().slice(0, 10);
-    (async () => {
-      const uid = session.user.id;
-      const [profile, runs, wins, leadingToday, recentRuns] = await Promise.all([
-        supabase.from('profiles').select('display_name').eq('user_id', uid).single(),
-        supabase.from('runs').select('distance_m', { count: 'exact' }).eq('user_id', uid),
-        supabase
-          .from('daily_region_winners')
-          .select('region_id', { count: 'exact', head: true })
-          .eq('user_id', uid),
-        countLeadingRegions(uid, today),
-        supabase
-          .from('runs')
-          .select('id,started_at,distance_m')
-          .eq('user_id', uid)
-          .order('started_at', { ascending: false })
-          .limit(5),
-      ]);
-      const totalDist = (runs.data ?? []).reduce((sum, r) => sum + Number(r.distance_m ?? 0), 0);
-      setStats({
-        displayName: profile.data?.display_name ?? session.user.email ?? 'you',
-        totalRuns: runs.count ?? 0,
-        totalDistanceM: totalDist,
-        regionsWon: wins.count ?? 0,
-        regionsLeadingToday: leadingToday,
-      });
-      setRecent((recentRuns.data ?? []) as RunRow[]);
-    })();
-  }, [session, preview]);
+  async function pickMarker(color: string | null) {
+    setMarkerColorState(color);
+    if (!preview && session) {
+      try {
+        await setMarkerColor(session.user.id, color);
+      } catch {
+        // keep local selection; write can be retried
+      }
+    }
+  }
 
   if (!session) return null;
 
@@ -138,6 +111,41 @@ export default function Profile() {
         </Surface>
       )}
 
+      <Text style={[styles.sectionLabel, { color: palette.muted }]}>Runner tag color</Text>
+      <View
+        style={[
+          styles.modeRow,
+          { backgroundColor: palette.surface, borderColor: palette.line, borderRadius: radii.md },
+        ]}
+      >
+        <TouchableOpacity
+          onPress={() => pickMarker(null)}
+          style={[
+            styles.swatch,
+            {
+              backgroundColor: palette.surfaceAlt,
+              borderColor: markerColor === null ? palette.text : palette.line,
+            },
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Default marker color"
+        >
+          <Text style={{ color: palette.muted, fontSize: 9, fontFamily: 'Inter-Bold' }}>AUTO</Text>
+        </TouchableOpacity>
+        {MARKER_SWATCHES.map((c) => (
+          <TouchableOpacity
+            key={c}
+            onPress={() => pickMarker(c)}
+            style={[
+              styles.swatch,
+              { backgroundColor: c, borderColor: markerColor === c ? palette.text : 'transparent' },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={`Marker color ${c}`}
+          />
+        ))}
+      </View>
+
       <Text style={[styles.sectionLabel, { color: palette.muted }]}>Appearance</Text>
       <View
         style={[
@@ -197,20 +205,6 @@ function StatBlock({ label, value }: { label: string; value: number | string }) 
   );
 }
 
-async function countLeadingRegions(userId: string, today: string): Promise<number> {
-  const { data, error } = await supabase
-    .from('region_scores')
-    .select('region_id,user_id,points')
-    .eq('date', today)
-    .order('points', { ascending: false });
-  if (error || !data) return 0;
-  const topByRegion = new Map<number, string>();
-  for (const r of data) if (!topByRegion.has(r.region_id)) topByRegion.set(r.region_id, r.user_id);
-  let count = 0;
-  for (const uid of topByRegion.values()) if (uid === userId) count++;
-  return count;
-}
-
 const styles = StyleSheet.create({
   root: { flex: 1 },
   header: { alignItems: 'center', marginBottom: 24 },
@@ -254,6 +248,14 @@ const styles = StyleSheet.create({
   empty: { fontFamily: 'Inter', fontSize: 14, marginBottom: 24 },
   modeRow: { flexDirection: 'row', borderWidth: 1, padding: 3, marginBottom: 16, gap: 4 },
   modeBtn: { flex: 1, alignItems: 'center', paddingVertical: 10 },
+  swatch: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   runRow: { flexDirection: 'row', justifyContent: 'space-between', padding: 12 },
   runDate: { fontFamily: 'Inter', fontSize: 13 },
   runDist: { fontSize: 18 },

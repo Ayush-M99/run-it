@@ -36,7 +36,7 @@ function Coin({ index, filled, animate }: { index: number; filled: boolean; anim
       style={[
         styles.coin,
         {
-          backgroundColor: filled ? palette.gold : 'rgba(255,255,255,0.14)',
+          backgroundColor: filled ? palette.gold : palette.coinEmpty,
           opacity: filled ? 1 : 0.6,
         },
         animStyle,
@@ -61,7 +61,7 @@ export default function CoinRow({
         <Coin key={i} index={i} filled={i < coinsEarned} animate={animate} />
       ))}
       {overflow > 0 && coinsEarned >= maxCoins && (
-        <Text style={[styles.overflow, { color: palette.parchmentMid }]}>+{overflow}</Text>
+        <Text style={[styles.overflow, { color: palette.muted }]}>+{overflow}</Text>
       )}
     </View>
   );

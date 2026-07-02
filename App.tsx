@@ -3,6 +3,9 @@ import { StatusBar } from 'expo-status-bar';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from './lib/auth';
 import { ThemeProvider, useAppFonts, useTheme } from './lib/ui';
@@ -12,6 +15,9 @@ import Run from './screens/Run';
 import Leaderboard from './screens/Leaderboard';
 import Profile from './screens/Profile';
 import RunSummary from './screens/RunSummary';
+import Marathons from './screens/Marathons';
+import MarathonDetail from './screens/MarathonDetail';
+import OrganizerConsole from './screens/OrganizerConsole';
 
 type RootStack = {
   Tabs: undefined;
@@ -23,13 +29,21 @@ type RootStack = {
     pointCount: number;
     coords: [number, number][];
     userId: string;
+    /** Regions you lead after this run — drives the "You took X" banner. */
+    claimedRegions?: string[];
   };
+  MarathonDetail: { marathonId: string };
+  OrganizerConsole: undefined;
 };
 
-type Tabs = { Map: undefined; Run: undefined; Profile: undefined };
+type Tabs = { Map: undefined; Run: undefined; Marathons: undefined; Profile: undefined };
 
 const Stack = createNativeStackNavigator<RootStack>();
 const Tab = createBottomTabNavigator<Tabs>();
+
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
+});
 
 function useNavTheme() {
   const { palette, mode } = useTheme();
@@ -63,7 +77,14 @@ function TabsNav({ navigation }: any) {
         tabBarLabelStyle: { fontFamily: 'Inter', fontSize: 11 },
       }}
     >
-      <Tab.Screen name="Map" options={{ title: 'Map', headerShown: false }}>
+      <Tab.Screen
+        name="Map"
+        options={{
+          title: 'Map',
+          headerShown: false,
+          tabBarIcon: ({ color, size }) => <Ionicons name="map" size={size} color={color} />,
+        }}
+      >
         {() => (
           <MapHome
             onRegionTap={(regionId, regionName) =>
@@ -72,7 +93,28 @@ function TabsNav({ navigation }: any) {
           />
         )}
       </Tab.Screen>
-      <Tab.Screen name="Run" component={Run} options={{ title: 'Run', headerShown: false }} />
+      <Tab.Screen
+        name="Run"
+        component={Run}
+        options={{
+          title: 'Run',
+          headerShown: false,
+          tabBarIcon: ({ color, size }) => (
+            <MaterialCommunityIcons name="run" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Marathons"
+        component={Marathons}
+        options={{
+          title: 'Races',
+          headerShown: false,
+          tabBarIcon: ({ color, size }) => (
+            <MaterialCommunityIcons name="trophy" size={size} color={color} />
+          ),
+        }}
+      />
       <Tab.Screen
         name="Profile"
         component={Profile}
@@ -80,6 +122,7 @@ function TabsNav({ navigation }: any) {
           title: 'Profile',
           headerStyle: { backgroundColor: palette.bg },
           headerTintColor: palette.text,
+          tabBarIcon: ({ color, size }) => <Ionicons name="person" size={size} color={color} />,
         }}
       />
     </Tab.Navigator>
@@ -122,6 +165,16 @@ function Gate() {
           component={RunSummary}
           options={{ headerShown: false, presentation: 'modal' }}
         />
+        <Stack.Screen
+          name="MarathonDetail"
+          component={MarathonDetail}
+          options={{ headerShown: false, presentation: 'modal' }}
+        />
+        <Stack.Screen
+          name="OrganizerConsole"
+          component={OrganizerConsole}
+          options={{ title: 'Host console' }}
+        />
       </Stack.Navigator>
     </NavigationContainer>
   );
@@ -152,14 +205,18 @@ function ThemedStatusBar() {
 
 export default function App() {
   return (
-    <ThemeProvider>
-      <AuthProvider>
-        <AppFrame>
-          <Gate />
-        </AppFrame>
-        <ThemedStatusBar />
-      </AuthProvider>
-    </ThemeProvider>
+    <SafeAreaProvider>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          <AuthProvider>
+            <AppFrame>
+              <Gate />
+            </AppFrame>
+            <ThemedStatusBar />
+          </AuthProvider>
+        </ThemeProvider>
+      </QueryClientProvider>
+    </SafeAreaProvider>
   );
 }
 

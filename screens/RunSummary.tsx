@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Platform } from 'react-native';
 import { Svg, Polyline } from 'react-native-svg';
 import ViewShot from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
@@ -13,9 +13,12 @@ import Animated, {
 import { useTheme } from '../lib/ui';
 import {
   BebasNumber,
+  ClaimBanner,
+  CloseButton,
   CoinRow,
   PrimaryButton,
   SecondaryButton,
+  Stat,
   Surface,
 } from '../lib/ui/components';
 
@@ -30,6 +33,7 @@ interface RunSummaryProps {
       pointCount: number;
       coords: Coord[];
       userId: string;
+      claimedRegions?: string[];
     };
   };
   navigation: any;
@@ -72,8 +76,12 @@ function polylineLength(pointsStr: string): number {
 }
 
 export default function RunSummary({ route, navigation }: RunSummaryProps) {
-  const { distanceM, durationMs, points, pointCount, coords } = route.params;
+  const { distanceM, durationMs, points, pointCount, coords, claimedRegions } = route.params;
   const { palette, radii } = useTheme();
+
+  const claimed = claimedRegions ?? [];
+  const claimName =
+    claimed.length > 1 ? `${claimed[0]} +${claimed.length - 1} more` : (claimed[0] ?? '');
 
   const [sharing, setSharing] = useState(false);
   const shareRef = useRef<ViewShot>(null);
@@ -121,22 +129,40 @@ export default function RunSummary({ route, navigation }: RunSummaryProps) {
   return (
     <View style={[styles.root, { backgroundColor: palette.bg }]}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.closeBtn}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel="Close run summary"
-        >
-          <Text style={[styles.closeText, { color: palette.muted, fontFamily: 'Inter' }]}>✕</Text>
-        </TouchableOpacity>
+        <CloseButton onPress={() => navigation.goBack()} style={{ alignSelf: 'flex-end' }} />
 
-        <Text style={[styles.kicker, { color: palette.muted }]}>Run complete</Text>
-        <Text style={[styles.hero, { color: palette.text, fontFamily: 'SpaceGrotesk-Bold' }]}>
-          RUN COMPLETE
-        </Text>
+        {/* Ownership moment: regions you took on this run. */}
+        {claimed.length > 0 && (
+          <View style={{ marginBottom: 18 }}>
+            <ClaimBanner visible regionName={claimName} accent={palette.gold} />
+          </View>
+        )}
 
-        {/* route card — animated draw on parchment */}
+        {/* Numbers carry status: distance is the hero. */}
+        <Text style={[styles.kicker, { color: palette.rose }]}>Run complete</Text>
+        <View style={styles.heroRow}>
+          <BebasNumber
+            value={distKm}
+            animate
+            size="hero"
+            style={{ color: palette.text, fontSize: 56, lineHeight: 58 }}
+          />
+          <Text style={[styles.heroUnit, { color: palette.muted }]}>km</Text>
+        </View>
+
+        {/* secondary stats */}
+        <View style={styles.statsRow}>
+          <Stat value={durationStr} label="Time" valueColor="text" />
+          <View style={[styles.statDivider, { backgroundColor: palette.line }]} />
+          <View style={styles.statBlock}>
+            <BebasNumber value={points} animate size="badge" style={{ color: palette.blueText }} />
+            <Text style={[styles.statLabel, { color: palette.muted }]}>POINTS</Text>
+          </View>
+          <View style={[styles.statDivider, { backgroundColor: palette.line }]} />
+          <Stat value={pointCount} label="GPS pts" valueColor="text" />
+        </View>
+
+        {/* route card — animated draw */}
         <Surface tilt={-1} style={{ marginBottom: 20 }}>
           <View style={[styles.mapContainer, { backgroundColor: palette.surfaceAlt }]}>
             {svgPoints ? (
@@ -160,28 +186,15 @@ export default function RunSummary({ route, navigation }: RunSummaryProps) {
           </View>
         </Surface>
 
-        {/* big stats */}
-        <View style={styles.statsRow}>
-          <StatBlock label="Distance" value={distKm} suffix=" KM" color={palette.text} animate />
-          <View style={[styles.statDivider, { backgroundColor: palette.landEdge }]} />
-          <StatBlock label="Time" value={durationStr} color={palette.text} />
-        </View>
-
-        {/* points + coins */}
+        {/* coins visualize the points earned (1 coin / 50 pts) */}
         <View
           style={[
-            styles.pointsBlock,
+            styles.coinsBlock,
             { backgroundColor: palette.surfaceAlt, borderRadius: radii.lg },
           ]}
         >
-          <Text style={[styles.pointsLabel, { color: palette.muted }]}>Points earned</Text>
-          <BebasNumber value={points} animate size="score" style={{ color: palette.blueText }} />
-          <CoinRow points={points} animate style={{ marginTop: 8 }} />
+          <CoinRow points={points} animate />
         </View>
-
-        <Text style={[styles.gpsNote, { color: palette.muted }]}>
-          {pointCount} GPS points recorded
-        </Text>
 
         {/* actions */}
         <View style={styles.actions}>
@@ -201,7 +214,7 @@ export default function RunSummary({ route, navigation }: RunSummaryProps) {
           <Text
             style={[styles.shareWordmark, { color: palette.text, fontFamily: 'SpaceGrotesk-Bold' }]}
           >
-            RUN-IT
+            MILES
           </Text>
           <View style={[styles.shareMap, { backgroundColor: palette.surfaceAlt }]}>
             {shareSvgPoints ? (
@@ -228,28 +241,6 @@ export default function RunSummary({ route, navigation }: RunSummaryProps) {
   );
 }
 
-function StatBlock({
-  label,
-  value,
-  suffix = '',
-  color,
-  animate = false,
-}: {
-  label: string;
-  value: string | number;
-  suffix?: string;
-  color: string;
-  animate?: boolean;
-}) {
-  const { palette } = useTheme();
-  return (
-    <View style={styles.statBlock}>
-      <BebasNumber value={value} suffix={suffix} animate={animate} size="title" style={{ color }} />
-      <Text style={[styles.statLabel, { color: palette.muted }]}>{label.toUpperCase()}</Text>
-    </View>
-  );
-}
-
 function fmtTime(ms: number): string {
   const s = Math.floor(ms / 1000);
   const h = Math.floor(s / 3600);
@@ -264,10 +255,16 @@ const styles = StyleSheet.create({
   scroll: { padding: 20, paddingBottom: 60 },
   closeBtn: { alignSelf: 'flex-end', padding: 8, marginBottom: 8 },
   closeText: { fontSize: 20 },
-  kicker: { fontSize: 11, fontFamily: 'Inter', textTransform: 'uppercase', letterSpacing: 1.5 },
-  hero: { fontSize: 40, letterSpacing: -0.5, marginBottom: 20, marginTop: 4 },
+  kicker: {
+    fontSize: 11,
+    fontFamily: 'Inter-Bold',
+    textTransform: 'uppercase',
+    letterSpacing: 1.5,
+  },
+  heroRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, marginTop: 2, marginBottom: 18 },
+  heroUnit: { fontFamily: 'SpaceGrotesk-Bold', fontSize: 20, marginBottom: 8 },
   mapContainer: {
-    width: MAP_W,
+    width: '100%',
     height: MAP_H,
     overflow: 'hidden',
     borderRadius: 18,
@@ -285,15 +282,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   statDivider: { width: 1, height: 40 },
-  pointsBlock: { padding: 16, alignItems: 'center', marginBottom: 12 },
-  pointsLabel: {
-    fontSize: 10,
-    fontFamily: 'Inter',
-    textTransform: 'uppercase',
-    letterSpacing: 1.5,
-    marginBottom: 4,
-  },
-  gpsNote: { fontSize: 11, fontFamily: 'Inter', textAlign: 'center', marginBottom: 20 },
+  coinsBlock: { padding: 16, alignItems: 'center', marginBottom: 16 },
   actions: { flexDirection: 'row', gap: 10 },
 
   // off-screen share card

@@ -7,9 +7,9 @@ export const CARTO_LIGHT_TILES =
 
 export const MAP_ATTRIBUTION = '© OpenStreetMap © CARTO';
 
-// Default view (lower Manhattan) when no region data is available yet.
-export const MAP_FALLBACK_CENTER: [number, number] = [-73.995, 40.728];
-export const MAP_DEFAULT_ZOOM = 13.2;
+// Default view (Manipal, Karnataka) when no region data is available yet.
+export const MAP_FALLBACK_CENTER: [number, number] = [74.7875, 13.3535];
+export const MAP_DEFAULT_ZOOM = 14;
 
 // MapLibre (native) raster style backed by the same CARTO tiles. MapLibre has no
 // {s} subdomain token, so we expand the four CDN subdomains explicitly.
@@ -20,6 +20,8 @@ export function cartoRasterStyle(theme: 'dark' | 'light' = 'dark') {
   );
   return {
     version: 8,
+    // Free glyph server so MapLibre can render text (region capture labels).
+    glyphs: 'https://fonts.openmaptiles.org/{fontstack}/{range}.pbf',
     sources: {
       carto: { type: 'raster', tiles, tileSize: 256, attribution: MAP_ATTRIBUTION },
     },

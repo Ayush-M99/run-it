@@ -1,32 +1,36 @@
 {
   "expo": {
-    "name": "Run-It",
-    "slug": "run-it",
+    "name": "Miles",
+    "slug": "miles",
+    "scheme": "miles",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#F5F0E8"
+      "backgroundColor": "#0A0E16"
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.runit.app",
+      "bundleIdentifier": "com.miles.app",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
       "infoPlist": {
         "UIBackgroundModes": ["location", "fetch"],
-        "NSLocationWhenInUseUsageDescription": "Run-It needs your location to track your runs.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "Run-It tracks your run in the background so the screen can stay off while you run.",
-        "NSLocationAlwaysUsageDescription": "Run-It tracks your run in the background so the screen can stay off while you run."
+        "NSLocationWhenInUseUsageDescription": "Miles needs your location to track your runs.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Miles tracks your run in the background so the screen can stay off while you run.",
+        "NSLocationAlwaysUsageDescription": "Miles tracks your run in the background so the screen can stay off while you run."
       }
     },
     "android": {
-      "package": "com.runit.app",
+      "package": "com.miles.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#1A1A2E"
+        "backgroundColor": "#0A0E16"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false
@@ -38,7 +42,7 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "Run-It needs your location to track your runs, even when the app is in the background.",
+          "locationAlwaysAndWhenInUsePermission": "Miles needs your location to track your runs, even when the app is in the background.",
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true
         }

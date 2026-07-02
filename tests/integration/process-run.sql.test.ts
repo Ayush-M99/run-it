@@ -96,7 +96,137 @@ describeDb('process_run SQL integration', () => {
       await client.end();
     }
   });
+
+  // Regression for the tie-break fix: current_region_leaders and
+  // snapshot_daily_winners must pick the SAME user when points tie. The lower
+  // user_id (A) would win a (points, user_id) sort, but the higher distance (B)
+  // must win a (points, distance_m desc, user_id) sort — both functions agree on B.
+  it('breaks point ties identically for live leaders and the daily snapshot', async () => {
+    const client = new Client({ connectionString: dbUrl });
+    await client.connect();
+    try {
+      await resetDatabase(client);
+      const userA = '00000000-0000-4000-8000-0000000000aa';
+      const userB = '00000000-0000-4000-8000-0000000000bb';
+      const date = '2026-04-25';
+      await insertUser(client, userA, 'a@example.com');
+      await insertUser(client, userB, 'b@example.com');
+      await client.query(`
+        insert into regions (id, name, geom)
+        values (1, 'Tieville', st_geomfromtext('POLYGON((0 0, 0.001 0, 0.001 0.001, 0 0.001, 0 0))', 4326))
+      `);
+      // Tie on points (50); B ran farther (200 > 100).
+      await client.query(
+        `insert into region_scores (region_id, user_id, date, distance_m, points)
+         values (1, $1, $3, 100, 50), (1, $2, $3, 200, 50)`,
+        [userA, userB, date],
+      );
+
+      const live = await client.query<{ user_id: string }>(
+        'select user_id from public.current_region_leaders($1::date) where region_id = 1',
+        [date],
+      );
+      const written = await client.query<{ count: number }>(
+        'select public.snapshot_daily_winners($1::date) as count',
+        [date],
+      );
+      const snap = await client.query<{ user_id: string }>(
+        'select user_id from daily_region_winners where region_id = 1 and date = $1',
+        [date],
+      );
+
+      expect(live.rows[0]?.user_id).toBe(userB);
+      expect(snap.rows[0]?.user_id).toBe(userB);
+      expect(live.rows[0]?.user_id).toBe(snap.rows[0]?.user_id);
+      expect(Number(written.rows[0]?.count)).toBe(1);
+    } finally {
+      await client.end();
+    }
+  });
+
+  // snapshot_daily_winners is idempotent on (region_id, date): re-running it
+  // upserts rather than duplicating, and the winner is unchanged.
+  it('snapshots winners idempotently', async () => {
+    const client = new Client({ connectionString: dbUrl });
+    await client.connect();
+    try {
+      await resetDatabase(client);
+      const user = '00000000-0000-4000-8000-0000000000cc';
+      const date = '2026-04-25';
+      await insertUser(client, user, 'c@example.com');
+      await client.query(`
+        insert into regions (id, name, geom)
+        values (1, 'Solo', st_geomfromtext('POLYGON((0 0, 0.001 0, 0.001 0.001, 0 0.001, 0 0))', 4326))
+      `);
+      await client.query(
+        `insert into region_scores (region_id, user_id, date, distance_m, points) values (1, $1, $2, 120, 12)`,
+        [user, date],
+      );
+
+      await client.query('select public.snapshot_daily_winners($1::date)', [date]);
+      await client.query('select public.snapshot_daily_winners($1::date)', [date]);
+
+      const rows = await client.query<{ user_id: string; points: number }>(
+        'select user_id, points from daily_region_winners where date = $1',
+        [date],
+      );
+      expect(rows.rows).toHaveLength(1);
+      expect(rows.rows[0]?.user_id).toBe(user);
+    } finally {
+      await client.end();
+    }
+  });
+
+  // A run that never enters any region is still marked processed, with no scores.
+  it('processes a run that misses every region without creating scores', async () => {
+    const client = new Client({ connectionString: dbUrl });
+    await client.connect();
+    try {
+      await resetDatabase(client);
+      const userId = '00000000-0000-4000-8000-0000000000dd';
+      const runId = '00000000-0000-4000-8000-0000000002dd';
+      const date = '2026-04-25';
+      await insertUser(client, userId, 'd@example.com');
+      await client.query(`
+        insert into regions (id, name, geom)
+        values (1, 'Far', st_geomfromtext('POLYGON((0 0, 0.001 0, 0.001 0.001, 0 0.001, 0 0))', 4326))
+      `);
+      await client.query(
+        `insert into runs (id, user_id, started_at, ended_at, distance_m) values ($1, $2, $3, $4, 150)`,
+        [runId, userId, `${date}T10:00:00Z`, `${date}T10:05:00Z`],
+      );
+      // Points far away (~lng/lat 5,5) — nowhere near region 1.
+      await client.query(
+        `insert into run_points (run_id, ts, geom) values
+           ($1, $2, st_setsrid(st_makepoint(5.0, 5.0), 4326)),
+           ($1, $3, st_setsrid(st_makepoint(5.001, 5.001), 4326))`,
+        [runId, `${date}T10:00:00Z`, `${date}T10:02:00Z`],
+      );
+
+      await client.query('select public.process_run($1::uuid)', [runId]);
+
+      const processed = await client.query<{ processed_at: Date | null }>(
+        'select processed_at from runs where id = $1',
+        [runId],
+      );
+      const scores = await client.query('select 1 from region_scores');
+      expect(processed.rows[0]?.processed_at).toBeTruthy();
+      expect(scores.rows).toHaveLength(0);
+    } finally {
+      await client.end();
+    }
+  });
 });
+
+async function insertUser(client: Client, id: string, email: string) {
+  // Inserting into auth.users fires handle_new_user, creating the profiles row
+  // that region_scores / daily_region_winners FK to.
+  await client.query(
+    `insert into auth.users (id, email, raw_user_meta_data)
+     values ($1, $2, '{"display_name":"Runner"}'::jsonb)`,
+    [id, email],
+  );
+}
 
 async function resetDatabase(client: Client) {
   await client.query(`

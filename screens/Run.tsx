@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Platform } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, StyleSheet, Platform, Pressable } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   startRun,
   stopRun,
@@ -8,17 +10,23 @@ import {
   recoverActiveRun,
   type RunPoint,
 } from '../lib/location';
-import { uploadRun } from '../lib/runs';
+import { uploadRun, fetchRegions, fetchTodayLeaders } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { pathDistanceMeters } from '../lib/distance';
-import { userColorHex } from '../lib/colors';
 import { useTheme } from '../lib/ui';
-import { PrimaryButton, BebasNumber, CoinRow, Toast, TerritoryMap } from '../lib/ui/components';
+import {
+  PrimaryButton,
+  BebasNumber,
+  CoinRow,
+  Toast,
+  TerritoryMap,
+  StatusChip,
+} from '../lib/ui/components';
 import { pointInPolygon, bbox } from '../lib/geo';
-import { supabase } from '../lib/supabase';
+import { useRunnerPresence } from '../lib/hooks/usePresence';
+import { useTodayLeaders } from '../lib/hooks/queries';
 import {
   isPreview,
-  PREVIEW_REGIONS,
   PREVIEW_RUN_COORDS,
   PREVIEW_MAP_CENTER,
   previewRunParams,
@@ -32,8 +40,10 @@ const IS_WEB = Platform.OS === 'web';
 export default function Run({ navigation }: any) {
   const { session } = useAuth();
   const preview = isPreview(session);
-  const { palette, mode } = useTheme();
+  const { palette, mode, shadows } = useTheme();
+  const insets = useSafeAreaInsets();
   const [active, setActive] = useState(false);
+  const [presenceOptIn, setPresenceOptIn] = useState(preview);
   const [busy, setBusy] = useState(false);
   const [, setTick] = useState(0);
   const startedRef = useRef<number | null>(null);
@@ -54,19 +64,15 @@ export default function Run({ navigation }: any) {
 
   // load regions for the region-entered toast (bbox + ray-cast)
   useEffect(() => {
-    if (preview) {
-      setRegions(PREVIEW_REGIONS.map((r) => ({ ...r, bb: bbox(r.geom) })));
-      return;
-    }
-    supabase.rpc('regions_as_geojson').then(({ data }) => {
-      if (!data) return;
-      setRegions(
-        (data as Array<{ id: number; name: string; geojson: string }>).map((r) => {
-          const geom = JSON.parse(r.geojson) as GeoJSON.Polygon;
-          return { id: r.id, name: r.name, geom, bb: bbox(geom) };
-        }),
-      );
-    });
+    let cancelled = false;
+    fetchRegions(preview)
+      .then((rs) => {
+        if (!cancelled) setRegions(rs.map((r) => ({ ...r, bb: bbox(r.geom) })));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [preview]);
 
   // recover an interrupted native run on cold start
@@ -120,7 +126,8 @@ export default function Run({ navigation }: any) {
 
   const distance = pathDistanceMeters(points.map((p) => ({ latitude: p.lat, longitude: p.lng })));
   const elapsedMs = active && startedRef.current ? Date.now() - startedRef.current : 0;
-  const polylineColor = session ? userColorHex(session.user.id) : palette.blue;
+  // Formal, single line color for everyone: near-black in light, near-white in dark.
+  const polylineColor = palette.text;
 
   const lineGeoJSON: GeoJSON.Feature = {
     type: 'Feature',
@@ -130,6 +137,45 @@ export default function Run({ navigation }: any) {
   const lastPoint: [number, number] | undefined = points.length
     ? [points[points.length - 1].lng, points[points.length - 1].lat]
     : undefined;
+
+  // Live presence + "distance to capture" → top-center status chip.
+  const today = new Date().toISOString().slice(0, 10);
+  const { data: leadersArr = [] } = useTodayLeaders(today, preview);
+  const presence = useRunnerPresence({
+    userId: session?.user.id,
+    active,
+    optIn: presenceOptIn,
+    lat: lastPoint?.[1],
+    lng: lastPoint?.[0],
+    enabled: !preview,
+  });
+  const currentRegion = useMemo(() => {
+    if (!lastPoint) return null;
+    const [lng, lat] = lastPoint;
+    for (const r of regions) {
+      if (lng < r.bb.minX || lng > r.bb.maxX || lat < r.bb.minY || lat > r.bb.maxY) continue;
+      if (pointInPolygon(lng, lat, r.geom)) return r;
+    }
+    return null;
+  }, [lastPoint, regions]);
+
+  let distanceMsg: string | null = null;
+  if (active && currentRegion) {
+    const leader = leadersArr.find((l) => l.region_id === currentRegion.id);
+    const mine = !!session && leader?.user_id === session.user.id;
+    const myRunPoints = Math.floor(distance / 10);
+    if (leader && !mine) {
+      const km = (Math.max(0, leader.points - myRunPoints) * 10) / 1000;
+      distanceMsg = `You are ${km.toFixed(1)} km from capturing ${currentRegion.name}`;
+    } else if (!leader) {
+      distanceMsg = `${currentRegion.name} is unclaimed — take it!`;
+    }
+  }
+  const nearbyN = preview ? 3 : presence.nearby;
+  const statusMessages = [
+    `${nearbyN} ${nearbyN === 1 ? 'runner' : 'runners'} nearby`,
+    ...(distanceMsg ? [distanceMsg] : []),
+  ];
 
   // ── preview: play back a mock route, then open the summary ────────────────────
   function startSimulatedRun() {
@@ -244,6 +290,7 @@ export default function Run({ navigation }: any) {
         setToastVisible(true);
         return;
       }
+      const claimed = await claimedRegionNames(session.user.id);
       navigation?.navigate?.('RunSummary', {
         distanceM: upload.distanceM,
         durationMs: Date.now() - (startedRef.current ?? pts[0].ts),
@@ -251,6 +298,7 @@ export default function Run({ navigation }: any) {
         pointCount: pts.length,
         coords: pts.map((p) => [p.lng, p.lat] as [number, number]),
         userId: session.user.id,
+        claimedRegions: claimed,
       });
       return;
     }
@@ -279,6 +327,7 @@ export default function Run({ navigation }: any) {
       setToastVisible(true);
       return;
     }
+    const claimed = await claimedRegionNames(session.user.id);
     navigation?.navigate?.('RunSummary', {
       distanceM: upload.distanceM,
       durationMs: r.endedAt - r.startedAt,
@@ -286,7 +335,23 @@ export default function Run({ navigation }: any) {
       pointCount: r.points.length,
       coords: r.points.map((p) => [p.lng, p.lat] as [number, number]),
       userId: session.user.id,
+      claimedRegions: claimed,
     });
+  }
+
+  // After process_run, find which entered regions you now lead today —
+  // these are the regions you "took" and drive the Run Summary banner.
+  async function claimedRegionNames(userId: string): Promise<string[]> {
+    const visited = visitedRegions.current;
+    if (visited.size === 0) return [];
+    const today = new Date().toISOString().slice(0, 10);
+    const leaders = await fetchTodayLeaders(today, false).catch(() => []);
+    const mine = new Set(
+      leaders
+        .filter((l) => l.user_id === userId && visited.has(l.region_id))
+        .map((l) => l.region_id),
+    );
+    return regions.filter((r) => mine.has(r.id)).map((r) => r.name);
   }
 
   const startLabel = preview ? 'Simulate run' : 'Start Run';
@@ -294,6 +359,8 @@ export default function Run({ navigation }: any) {
   return (
     <View style={styles.root}>
       <Toast message={toastMsg} visible={toastVisible} onHide={() => setToastVisible(false)} />
+
+      <StatusChip messages={statusMessages} top={56} />
 
       <TerritoryMap
         style={styles.map}
@@ -308,7 +375,15 @@ export default function Run({ navigation }: any) {
 
       {/* HUD */}
       <View
-        style={[styles.hudContainer, { backgroundColor: palette.glass, borderColor: palette.line }]}
+        style={[
+          styles.hudContainer,
+          {
+            bottom: insets.bottom + 16,
+            backgroundColor: palette.glass,
+            borderColor: palette.line,
+            ...shadows.card,
+          },
+        ]}
       >
         <View style={styles.statRow}>
           <HudStat label="Distance" value={`${(distance / 1000).toFixed(2)}`} suffix=" KM" />
@@ -323,6 +398,36 @@ export default function Run({ navigation }: any) {
             points={Math.floor(distance / 10)}
             style={{ alignSelf: 'center', marginBottom: 8 }}
           />
+        )}
+
+        {!preview && (
+          <Pressable
+            onPress={() => setPresenceOptIn((v) => !v)}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              alignSelf: 'center',
+              marginBottom: 8,
+            }}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: presenceOptIn }}
+          >
+            <Ionicons
+              name={presenceOptIn ? 'radio-button-on' : 'radio-button-off'}
+              size={14}
+              color={presenceOptIn ? palette.blueText : palette.muted}
+            />
+            <Text
+              style={{
+                color: presenceOptIn ? palette.blueText : palette.muted,
+                fontFamily: 'Inter',
+                fontSize: 12,
+              }}
+            >
+              {presenceOptIn ? 'Sharing coarse presence' : 'Share presence for nearby count'}
+            </Text>
+          </Pressable>
         )}
 
         <PrimaryButton
@@ -376,11 +481,6 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1.5,
     padding: 16,
-    shadowColor: '#1A1A2E',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.22,
-    shadowRadius: 18,
-    elevation: 12,
   },
   statRow: {
     flexDirection: 'row',

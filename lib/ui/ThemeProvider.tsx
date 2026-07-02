@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useMemo, useState, useCallback } from 'react';
-import { darkPalette, lightPalette, space, radii, shadows, z } from './tokens';
+import { darkPalette, lightPalette, space, radii, shadows, z, motion } from './tokens';
 import { fontFamily, type } from './typography';
 
 export type ThemeMode = 'dark' | 'light';
@@ -10,6 +10,7 @@ export interface Theme {
   radii: typeof radii;
   shadows: typeof shadows;
   z: typeof z;
+  motion: typeof motion;
   fontFamily: typeof fontFamily;
   type: typeof type;
   mode: ThemeMode;
@@ -17,7 +18,7 @@ export interface Theme {
   toggleMode: () => void;
 }
 
-const base = { space, radii, shadows, z, fontFamily, type };
+const base = { space, radii, shadows, z, motion, fontFamily, type };
 
 const ThemeContext = createContext<Theme>({
   ...base,
