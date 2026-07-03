@@ -37,6 +37,7 @@ export interface TerritoryMapProps {
   /** Live run polyline (Run). */
   routeLine?: GeoJSON.Feature | null;
   routeColor?: string;
+  /** Camera tracks the user (native). Web approximates by feeding `center`. */
   followUser?: boolean;
   showUser?: boolean;
   /** Coarse run-density cells to render as a soft heat layer. */
@@ -64,6 +65,8 @@ function markersToFC(markers: TerritoryMarker[]): GeoJSON.FeatureCollection {
         regionId: m.id,
         name: m.name,
         color: m.color,
+        initial: m.initial,
+        sub: m.sub ?? '',
         isMine: !!m.isMine,
         live: !!m.live,
       },
@@ -139,11 +142,22 @@ export default function TerritoryMap({
             source="regions"
             paint={{ 'fill-color': ['get', 'fillColor'], 'fill-opacity': 0.14 }}
           />
+          {/* Owned territory reads as yours at a glance: gold, heavier outline —
+              mirrors the web build's `mine ? pal.mapMine : c` treatment. */}
           <Layer
             type="line"
             id="regions-line"
             source="regions"
-            paint={{ 'line-color': ['get', 'fillColor'], 'line-width': 1, 'line-opacity': 0.5 }}
+            paint={{
+              'line-color': [
+                'case',
+                ['==', ['get', 'isMine'], true],
+                pal.mapMine,
+                ['get', 'fillColor'],
+              ],
+              'line-width': ['case', ['==', ['get', 'isMine'], true], 2, 1],
+              'line-opacity': ['case', ['==', ['get', 'isMine'], true], 0.9, 0.5],
+            }}
           />
           <Layer
             type="symbol"
@@ -185,9 +199,10 @@ export default function TerritoryMap({
             source="markers"
             filter={['==', ['get', 'live'], true]}
             paint={{
-              'circle-radius': 16,
+              'circle-radius': 20,
               'circle-color': ['get', 'color'],
               'circle-opacity': 0.22,
+              'circle-blur': 0.8,
             }}
           />
           <Layer
@@ -195,17 +210,60 @@ export default function TerritoryMap({
             id="markers-ring"
             source="markers"
             filter={['==', ['get', 'isMine'], true]}
-            paint={{ 'circle-radius': 17, 'circle-color': pal.mapMine, 'circle-opacity': 0.25 }}
+            paint={{
+              'circle-radius': 16,
+              'circle-opacity': 0,
+              'circle-stroke-width': 2.5,
+              'circle-stroke-color': pal.mapMine,
+            }}
           />
           <Layer
             type="circle"
             id="markers-dot"
             source="markers"
             paint={{
-              'circle-radius': 9,
+              'circle-radius': 13,
               'circle-color': ['get', 'color'],
               'circle-stroke-width': 2.5,
               'circle-stroke-color': pal.onPin,
+            }}
+          />
+          {/* Dark face + owner initial + points pill: the "who leads here"
+              signal the web pins carry — parity for the flagship screen. */}
+          <Layer
+            type="circle"
+            id="markers-face"
+            source="markers"
+            paint={{ 'circle-radius': 10, 'circle-color': pal.pinFace }}
+          />
+          <Layer
+            type="symbol"
+            id="markers-initial"
+            source="markers"
+            layout={{
+              'text-field': ['get', 'initial'],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 13,
+              'text-allow-overlap': true,
+            }}
+            paint={{ 'text-color': pal.onPin }}
+          />
+          <Layer
+            type="symbol"
+            id="markers-sub"
+            source="markers"
+            filter={['!=', ['get', 'sub'], '']}
+            layout={{
+              'text-field': ['get', 'sub'],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 10,
+              'text-offset': [0, 2.1],
+              'text-allow-overlap': true,
+            }}
+            paint={{
+              'text-color': pal.onPin,
+              'text-halo-color': pal.pinSubBg,
+              'text-halo-width': 2,
             }}
           />
         </GeoJSONSource>

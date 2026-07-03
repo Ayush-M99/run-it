@@ -208,6 +208,7 @@ export default function MapHome({
             borderColor: heatOn ? palette.rose : palette.line,
           },
         ]}
+        hitSlop={8}
         accessibilityRole="button"
         accessibilityLabel="Toggle run heatmap"
         accessibilityState={{ selected: heatOn }}
