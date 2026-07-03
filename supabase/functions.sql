@@ -18,10 +18,10 @@ grant execute on function public.regions_as_geojson() to anon, authenticated;
 -- Builds a LINESTRING from run_points, intersects against every region,
 -- sums per-region length in geography (meters), upserts region_scores
 -- for the user's current_date, marks run.processed_at.
--- Returns the points credited by THIS call (0 when already processed).
--- Idempotent: the FOR UPDATE row lock + processed_at guard make repeat calls
--- (client retry, crash replay, or a user invoking the RPC directly) no-ops,
--- so a run can never be scored twice.
+-- Returns the region points this run earned. Idempotent: the FOR UPDATE row
+-- lock + processed_at guard make repeat calls (client retry, crash replay, or
+-- a user invoking the RPC directly) score nothing — they just return the
+-- credit stored on the first pass, so a run can never be counted twice.
 
 -- The return type changed (void → int); create-or-replace cannot do that.
 drop function if exists public.process_run(uuid);
@@ -35,13 +35,14 @@ declare
   v_user_id uuid;
   v_date date;
   v_processed timestamptz;
+  v_prior_credit int;
   v_points int;
 begin
   -- Authorize: only the owner (or the service role) may process.
   -- Use the run's start date (not current_date) so backfilled / synthetic runs
   -- attribute to the day they happened.
-  select user_id, (started_at at time zone 'UTC')::date, processed_at
-    into v_user_id, v_date, v_processed
+  select user_id, (started_at at time zone 'UTC')::date, processed_at, points_credited
+    into v_user_id, v_date, v_processed, v_prior_credit
     from runs where id = p_run_id
     for update;
   if v_user_id is null then
@@ -51,7 +52,7 @@ begin
     raise exception 'not authorized to process run %', p_run_id;
   end if;
   if v_processed is not null then
-    return 0;
+    return v_prior_credit;
   end if;
 
   with line as (
@@ -97,7 +98,7 @@ begin
   )
   select coalesce(sum(scored.pts), 0)::int into v_points from scored;
 
-  update runs set processed_at = now() where id = p_run_id;
+  update runs set processed_at = now(), points_credited = v_points where id = p_run_id;
   return v_points;
 end;
 $$;

@@ -188,7 +188,8 @@ describeDb('process_run SQL integration', () => {
       );
 
       expect(Number(first.rows[0]?.credited)).toBeGreaterThan(0);
-      expect(Number(second.rows[0]?.credited)).toBe(0);
+      // Repeat calls return the stored credit without scoring anything again.
+      expect(Number(second.rows[0]?.credited)).toBe(Number(first.rows[0]?.credited));
       expect(afterSecond.rows[0]?.points).toBe(afterFirst.rows[0]?.points);
     } finally {
       await client.end();

@@ -46,6 +46,7 @@ export interface Database {
           ended_at: string;
           distance_m: number;
           processed_at: string | null;
+          points_credited: number;
         };
         Insert: {
           id?: string;
@@ -54,6 +55,7 @@ export interface Database {
           ended_at: string;
           distance_m: number;
           processed_at?: string | null;
+          points_credited?: number;
         };
         Update: {
           id?: string;
@@ -62,6 +64,7 @@ export interface Database {
           ended_at?: string;
           distance_m?: number;
           processed_at?: string | null;
+          points_credited?: number;
         };
         Relationships: [];
       };
