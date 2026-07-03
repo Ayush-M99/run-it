@@ -29,7 +29,11 @@ Set runtime env (`.env`) + Supabase Edge secrets before a production build:
 5. If no `pg_cron`: deploy + schedule the snapshot fallback —
    `supabase functions deploy snapshot-winners` and trigger daily via cron-job.org / GitHub Actions.
 6. If payments on: `supabase functions deploy razorpay-order razorpay-webhook`; add the webhook URL
-   in the Razorpay dashboard for `payment.captured` / `order.paid`.
+   in the Razorpay dashboard for `payment.captured` / `order.paid`. **Then flip the server-side
+   flag too** — `update app_settings set payments_enabled = true;` (SQL editor). The DB flag is the
+   source of truth: while it's false, `confirm_free_rsvp` grants free RSVPs and checkout is
+   pointless; once true, free-RSVP confirmation is refused and only the webhook can confirm.
+   `EXPO_PUBLIC_PAYMENTS_ENABLED` only switches the client UI — always change both together.
 
 ## 2. Icons & splash
 
