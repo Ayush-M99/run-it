@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Pressable } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   runOnJS,
   useSharedValue,
@@ -34,6 +35,7 @@ export default function ChallengeCard({
   onDismiss,
 }: ChallengeCardProps) {
   const { palette, radii, shadows } = useTheme();
+  const insets = useSafeAreaInsets();
   const translateY = useSharedValue(300);
   const [rendered, setRendered] = useState(false);
   const unmount = useCallback(() => setRendered(false), []);
@@ -73,6 +75,7 @@ export default function ChallengeCard({
             borderColor: palette.line,
             borderTopLeftRadius: radii.xl,
             borderTopRightRadius: radii.xl,
+            paddingBottom: insets.bottom + 20,
             ...shadows.lift,
           },
           animStyle,
@@ -86,7 +89,9 @@ export default function ChallengeCard({
             <Text style={[styles.category, { color: isMine ? palette.gold : palette.rose }]}>
               {isMine ? 'You hold this' : 'Territory'}
             </Text>
-            <Text style={[styles.regionName, { color: palette.text }]}>{regionName}</Text>
+            <Text style={[styles.regionName, { color: palette.text }]} numberOfLines={2}>
+              {regionName}
+            </Text>
           </View>
         </View>
 
@@ -171,7 +176,6 @@ const styles = StyleSheet.create({
     right: 0,
     borderWidth: 1.5,
     padding: 20,
-    paddingBottom: 36,
   },
   handle: {
     width: 40,

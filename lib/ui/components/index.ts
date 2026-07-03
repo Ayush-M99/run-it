@@ -5,6 +5,7 @@ export type { BoxProps } from './Box';
 export { default as Divider } from './Divider';
 export { default as Badge } from './Badge';
 export { default as DataState } from './DataState';
+export { default as ErrorBoundary } from './ErrorBoundary';
 export { default as Skeleton } from './Skeleton';
 export { default as Stat } from './Stat';
 export { default as ClaimBanner } from './ClaimBanner';

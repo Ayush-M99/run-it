@@ -53,7 +53,12 @@ export default function MapHome({
   const today = new Date().toISOString().slice(0, 10);
   const yesterdayDate = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
 
-  const { data: regions = [], isLoading: loading } = useRegions(preview);
+  const {
+    data: regions = [],
+    isLoading: loading,
+    error: regionsError,
+    refetch: refetchRegions,
+  } = useRegions(preview);
   const { data: todayArr = [] } = useTodayLeaders(today, preview);
   const { data: yesterdayArr = [] } = useYesterdayWinners(yesterdayDate, preview);
 
@@ -230,7 +235,29 @@ export default function MapHome({
         </View>
       )}
 
-      {!loading && regions.length === 0 && (
+      {/* A fetch error is not an empty board — say so, and offer a retry. */}
+      {!loading && regionsError != null && (
+        <View
+          style={[styles.emptyBadge, { backgroundColor: palette.glass, borderColor: palette.line }]}
+        >
+          <Text style={[styles.emptyText, { color: palette.text }]}>
+            Couldn’t load the map. Check your connection.
+          </Text>
+          <TouchableOpacity
+            onPress={() => refetchRegions()}
+            accessibilityRole="button"
+            accessibilityLabel="Retry loading regions"
+            hitSlop={8}
+            style={{ marginTop: 8, alignSelf: 'flex-start' }}
+          >
+            <Text style={[styles.emptyText, { color: palette.rose, fontFamily: 'Inter-Bold' }]}>
+              Retry
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {!loading && regionsError == null && regions.length === 0 && (
         <View
           style={[styles.emptyBadge, { backgroundColor: palette.glass, borderColor: palette.line }]}
         >
@@ -303,7 +330,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 18,
-    paddingTop: 52,
     paddingBottom: 12,
   },
   brand: { fontFamily: 'SpaceGrotesk-Bold', fontSize: 26, letterSpacing: -0.5 },

@@ -3,28 +3,53 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-nati
 import { useAuth } from '../lib/auth';
 import { userColorHex } from '../lib/colors';
 import { useTheme } from '../lib/ui';
-import { Surface, BebasNumber, SecondaryButton } from '../lib/ui/components';
+import { Surface, BebasNumber, SecondaryButton, Toast } from '../lib/ui/components';
 import { isPreview } from '../lib/preview';
 import { useProfileStats, useRecentRuns } from '../lib/hooks/queries';
 import { setMarkerColor } from '../lib/api';
+import { darkPalette } from '../lib/ui/tokens';
 
-const MARKER_SWATCHES = ['#FB4D7D', '#3B82F6', '#34D399', '#FFD84A', '#A78BFA', '#FF7A45'];
+// Stored verbatim in profiles.marker_color, so these are theme-independent
+// brand values — taken from the dark palette tokens, not ad-hoc hexes.
+const MARKER_SWATCHES = [
+  darkPalette.rose,
+  darkPalette.blue,
+  darkPalette.green,
+  darkPalette.gold,
+  darkPalette.violet,
+  darkPalette.orange,
+];
 
 export default function Profile() {
   const { session, signOut } = useAuth();
   const preview = isPreview(session);
   const { palette, radii, mode, setMode } = useTheme();
-  const { data: stats } = useProfileStats(session?.user.id, session?.user.email, preview);
-  const { data: recent = [] } = useRecentRuns(session?.user.id, preview);
+  const {
+    data: stats,
+    error: statsError,
+    refetch: refetchStats,
+  } = useProfileStats(session?.user.id, session?.user.email, preview);
+  const {
+    data: recent = [],
+    error: runsError,
+    refetch: refetchRuns,
+  } = useRecentRuns(session?.user.id, preview);
   const [markerColor, setMarkerColorState] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState('');
+  const [toastVisible, setToastVisible] = useState(false);
 
   async function pickMarker(color: string | null) {
+    const prev = markerColor;
     setMarkerColorState(color);
     if (!preview && session) {
       try {
         await setMarkerColor(session.user.id, color);
       } catch {
-        // keep local selection; write can be retried
+        // Optimistic update failed — roll back and say so, otherwise the user
+        // believes a preference saved that didn't.
+        setMarkerColorState(prev);
+        setToastMsg('Couldn’t save your tag color — try again.');
+        setToastVisible(true);
       }
     }
   }
@@ -38,10 +63,41 @@ export default function Profile() {
       style={[styles.root, { backgroundColor: palette.bg }]}
       contentContainerStyle={{ padding: 24 }}
     >
+      <Toast message={toastMsg} visible={toastVisible} onHide={() => setToastVisible(false)} />
+
+      {/* A failed stats/runs fetch must not read as "new user, zero stats". */}
+      {(statsError != null || runsError != null) && (
+        <TouchableOpacity
+          onPress={() => {
+            if (statsError != null) refetchStats();
+            if (runsError != null) refetchRuns();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Retry loading profile data"
+          style={[
+            styles.errorBanner,
+            {
+              backgroundColor: palette.surfaceAlt,
+              borderColor: palette.red,
+              borderRadius: radii.md,
+            },
+          ]}
+        >
+          <Text style={{ color: palette.red, fontFamily: 'Inter-Bold', fontSize: 13 }}>
+            Some profile data didn’t load — tap to retry.
+          </Text>
+        </TouchableOpacity>
+      )}
+
       {/* avatar */}
       <View style={styles.header}>
         <View style={[styles.avatar, { backgroundColor: avatarColor, borderColor: palette.line }]}>
-          <Text style={[styles.avatarInitial, { color: '#fff', fontFamily: 'SpaceGrotesk-Bold' }]}>
+          <Text
+            style={[
+              styles.avatarInitial,
+              { color: palette.white, fontFamily: 'SpaceGrotesk-Bold' },
+            ]}
+          >
             {(stats?.displayName ?? '?').slice(0, 1).toUpperCase()}
           </Text>
         </View>
@@ -120,6 +176,7 @@ export default function Profile() {
       >
         <TouchableOpacity
           onPress={() => pickMarker(null)}
+          hitSlop={6}
           style={[
             styles.swatch,
             {
@@ -136,6 +193,7 @@ export default function Profile() {
           <TouchableOpacity
             key={c}
             onPress={() => pickMarker(c)}
+            hitSlop={6}
             style={[
               styles.swatch,
               { backgroundColor: c, borderColor: markerColor === c ? palette.text : 'transparent' },
@@ -179,6 +237,7 @@ function ModeBtn({
         { backgroundColor: active ? palette.blue : 'transparent', borderRadius: radii.sm },
       ]}
       onPress={onPress}
+      hitSlop={8}
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
     >
@@ -249,13 +308,14 @@ const styles = StyleSheet.create({
   modeRow: { flexDirection: 'row', borderWidth: 1, padding: 3, marginBottom: 16, gap: 4 },
   modeBtn: { flex: 1, alignItems: 'center', paddingVertical: 10 },
   swatch: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  errorBanner: { padding: 12, borderWidth: 1, marginBottom: 16 },
   runRow: { flexDirection: 'row', justifyContent: 'space-between', padding: 12 },
   runDate: { fontFamily: 'Inter', fontSize: 13 },
   runDist: { fontSize: 18 },

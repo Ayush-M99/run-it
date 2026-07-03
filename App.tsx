@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from './lib/auth';
 import { ThemeProvider, useAppFonts, useTheme } from './lib/ui';
+import { ErrorBoundary } from './lib/ui/components';
 import SignIn from './screens/SignIn';
 import MapHome from './screens/MapHome';
 import Run from './screens/Run';
@@ -210,7 +211,9 @@ export default function App() {
         <ThemeProvider>
           <AuthProvider>
             <AppFrame>
-              <Gate />
+              <ErrorBoundary>
+                <Gate />
+              </ErrorBoundary>
             </AppFrame>
             <ThemedStatusBar />
           </AuthProvider>

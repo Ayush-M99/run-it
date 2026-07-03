@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { View, FlatList, TouchableOpacity, ScrollView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../lib/auth';
 import { isPreview } from '../lib/preview';
@@ -19,14 +20,22 @@ export default function Marathons({ navigation }: any) {
   const { session } = useAuth();
   const preview = isPreview(session);
   const { palette } = useTheme();
+  const insets = useSafeAreaInsets();
   const [city, setCity] = useState<string | null>(null);
-  const { data: all = [], isLoading, error } = useMarathons(preview);
+  const { data: all = [], isLoading, error, refetch } = useMarathons(preview);
   const cities = Array.from(new Set(all.map((m) => m.city)));
   const list = city ? all.filter((m) => m.city === city) : all;
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.bg }}>
-      <Row px={5} pt={8} pb={2} justify="space-between" align="flex-end">
+      {/* headerShown:false tab — pad below the notch, not a fixed constant */}
+      <Row
+        px={5}
+        pb={2}
+        justify="space-between"
+        align="flex-end"
+        style={{ paddingTop: insets.top + 16 }}
+      >
         <Box>
           <Text variant="caption" color="muted">
             Marathons · any city
@@ -69,6 +78,7 @@ export default function Marathons({ navigation }: any) {
         emptyIcon="run"
         emptyTitle="No marathons yet"
         emptyHint="Check back soon, or host one."
+        onRetry={() => refetch()}
       >
         <FlatList
           data={list}
@@ -89,7 +99,7 @@ export default function Marathons({ navigation }: any) {
                       {fmtDate(item.start_at)}
                     </Text>
                   </Row>
-                  <Text variant="rowName" color="text">
+                  <Text variant="rowName" color="text" numberOfLines={2}>
                     {item.title}
                   </Text>
                   {item.venue ? (
@@ -128,6 +138,7 @@ function CityChip({
   return (
     <TouchableOpacity
       onPress={onPress}
+      hitSlop={8}
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
       style={{

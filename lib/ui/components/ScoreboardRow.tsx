@@ -20,6 +20,14 @@ interface ScoreboardRowProps {
   flash?: boolean;
 }
 
+// "R,G,B" from a #RRGGBB token, for alpha tints of themed colors.
+function hexToRgb(hex: string): string {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return `${r},${g},${b}`;
+}
+
 export default function ScoreboardRow({
   rank,
   userId,
@@ -31,6 +39,9 @@ export default function ScoreboardRow({
 }: ScoreboardRowProps) {
   const { palette, radii } = useTheme();
   const bgOpacity = useSharedValue(0);
+  // Tint from the theme's gold token — a hardcoded dark-gold rgba rendered the
+  // wrong color in light mode.
+  const goldRgb = hexToRgb(palette.gold);
 
   useEffect(() => {
     if (!flash) return;
@@ -41,7 +52,7 @@ export default function ScoreboardRow({
   }, [flash, bgOpacity]);
 
   const flashStyle = useAnimatedStyle(() => ({
-    backgroundColor: `rgba(255,216,74,${bgOpacity.value * 0.22})`,
+    backgroundColor: `rgba(${goldRgb},${bgOpacity.value * 0.22})`,
   }));
 
   return (
@@ -50,7 +61,7 @@ export default function ScoreboardRow({
         styles.row,
         {
           borderBottomColor: palette.line,
-          backgroundColor: isMe ? 'rgba(255,216,74,0.12)' : undefined,
+          backgroundColor: isMe ? `rgba(${goldRgb},0.12)` : undefined,
         },
         flashStyle,
       ]}

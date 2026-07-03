@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { View, ScrollView, TouchableOpacity, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/auth';
 import { isPreview } from '../lib/preview';
 import { useTheme } from '../lib/ui';
@@ -55,7 +56,8 @@ export default function MarathonDetail({ route, navigation }: any) {
   const { session } = useAuth();
   const preview = isPreview(session);
   const { palette, radii } = useTheme();
-  const { data: m, isLoading, error } = useMarathon(marathonId, preview);
+  const insets = useSafeAreaInsets();
+  const { data: m, isLoading, error, refetch } = useMarathon(marathonId, preview);
   const [ticket, setTicket] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -105,9 +107,15 @@ export default function MarathonDetail({ route, navigation }: any) {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.bg }}>
-      <DataState loading={isLoading} error={error} empty={!m}>
+      <DataState loading={isLoading} error={error} empty={!m} onRetry={() => refetch()}>
         {m && (
-          <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 60 }}>
+          <ScrollView
+            contentContainerStyle={{
+              padding: 20,
+              paddingTop: insets.top + 20,
+              paddingBottom: insets.bottom + 60,
+            }}
+          >
             <CloseButton onPress={() => navigation.goBack()} style={{ alignSelf: 'flex-end' }} />
 
             <Box gap={2} pb={4}>
@@ -117,7 +125,7 @@ export default function MarathonDetail({ route, navigation }: any) {
                   {fmtDate(m.start_at)}
                 </Text>
               </Row>
-              <Text variant="hero" color="text">
+              <Text variant="hero" color="text" numberOfLines={3}>
                 {m.title}
               </Text>
               {m.venue ? (
@@ -170,7 +178,7 @@ export default function MarathonDetail({ route, navigation }: any) {
             <PrimaryButton
               label={
                 done
-                  ? 'Registered ✓'
+                  ? 'Registered'
                   : PAYMENTS_ENABLED
                     ? `Register · ₹${selected?.price_inr ?? m.price_inr}`
                     : 'RSVP · Free'

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Svg, Polyline } from 'react-native-svg';
 import ViewShot from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
@@ -20,6 +21,7 @@ import {
   SecondaryButton,
   Stat,
   Surface,
+  Toast,
 } from '../lib/ui/components';
 
 type Coord = [number, number]; // [lng, lat]
@@ -78,12 +80,14 @@ function polylineLength(pointsStr: string): number {
 export default function RunSummary({ route, navigation }: RunSummaryProps) {
   const { distanceM, durationMs, points, pointCount, coords, claimedRegions } = route.params;
   const { palette, radii } = useTheme();
+  const insets = useSafeAreaInsets();
 
   const claimed = claimedRegions ?? [];
   const claimName =
     claimed.length > 1 ? `${claimed[0]} +${claimed.length - 1} more` : (claimed[0] ?? '');
 
   const [sharing, setSharing] = useState(false);
+  const [shareFailed, setShareFailed] = useState(false);
   const shareRef = useRef<ViewShot>(null);
 
   const progress = useSharedValue(0);
@@ -117,7 +121,8 @@ export default function RunSummary({ route, navigation }: RunSummaryProps) {
         await Sharing.shareAsync(uri, { mimeType: 'image/png' });
       }
     } catch {
-      // share/capture failed — leave the screen untouched
+      // Button reverting with zero feedback reads as broken — say it failed.
+      setShareFailed(true);
     } finally {
       setSharing(false);
     }
@@ -128,7 +133,18 @@ export default function RunSummary({ route, navigation }: RunSummaryProps) {
 
   return (
     <View style={[styles.root, { backgroundColor: palette.bg }]}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <Toast
+        message="Couldn’t share the card — try again."
+        visible={shareFailed}
+        onHide={() => setShareFailed(false)}
+      />
+      <ScrollView
+        contentContainerStyle={[
+          styles.scroll,
+          { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 60 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         <CloseButton onPress={() => navigation.goBack()} style={{ alignSelf: 'flex-end' }} />
 
         {/* Ownership moment: regions you took on this run. */}
@@ -252,7 +268,7 @@ function fmtTime(ms: number): string {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  scroll: { padding: 20, paddingBottom: 60 },
+  scroll: { padding: 20 },
   closeBtn: { alignSelf: 'flex-end', padding: 8, marginBottom: 8 },
   closeText: { fontSize: 20 },
   kicker: {
