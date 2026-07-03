@@ -44,3 +44,11 @@ data/regions.geojson
 # generated native folders
 /ios
 /android
+
+# local design comps / verification screenshots (dev artifacts)
+screenshots/
+design/claude-design/_app/
+design/claude-design/_previews/
+
+# local agent workspace (Claude Code memory/plans/settings)
+.claude/

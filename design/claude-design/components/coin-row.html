@@ -1,0 +1,48 @@
+<!-- @dsCard group="Components" -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Run-It — Coin Row</title>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600;700&display=swap');
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+      .split { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; }
+      .pane { padding: 34px 30px; }
+      .dark { background: #0a0e16; color: #eaf0ff; --gold: #ffd84a; --empty: rgba(255,255,255,0.14); --muted: #8893ac; }
+      .light { background: #eef1f5; color: #141a24; --gold: #d99a24; --empty: rgba(20,26,36,0.12); --muted: #6b7686; }
+      .themetag { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; display: inline-block; margin-bottom: 8px; }
+      .dark .themetag { background: rgba(123,192,255,0.14); color: #7cc0ff; }
+      .light .themetag { background: rgba(37,99,235,0.10); color: #2563eb; }
+      .note { font-size: 12px; color: var(--muted); margin: 8px 0 26px; }
+      .lbl { font-size: 10.5px; letter-spacing: 1.2px; text-transform: uppercase; font-weight: 700; color: var(--muted); margin: 18px 0 9px; }
+      .row { display: flex; align-items: center; gap: 4px; }
+      .coin { width: 12px; height: 12px; border-radius: 50%; }
+      .f { background: var(--gold); box-shadow: 0 0 7px rgba(255,216,74,0.5); }
+      .e { background: var(--empty); opacity: 0.6; }
+      .over { font-family: 'Inter'; font-weight: 700; font-size: 11px; color: var(--muted); margin-left: 4px; }
+    </style>
+  </head>
+  <body>
+    <div class="split">
+      <section class="pane dark">
+        <span class="themetag">Aurora Night</span>
+        <div class="note">One coin = 50 points. Coins pop in with a staggered spring on the run summary.</div>
+        <div class="lbl">120 pts</div>
+        <div class="row"><i class="coin f"></i><i class="coin f"></i><i class="coin e"></i><i class="coin e"></i><i class="coin e"></i><i class="coin e"></i><i class="coin e"></i><i class="coin e"></i><span class="over">+20</span></div>
+        <div class="lbl">450 pts · full</div>
+        <div class="row"><i class="coin f"></i><i class="coin f"></i><i class="coin f"></i><i class="coin f"></i><i class="coin f"></i><i class="coin f"></i><i class="coin f"></i><i class="coin f"></i><span class="over">+50</span></div>
+      </section>
+      <section class="pane light">
+        <span class="themetag">Voyager</span>
+        <div class="note">One coin = 50 points. Coins pop in with a staggered spring on the run summary.</div>
+        <div class="lbl">120 pts</div>
+        <div class="row"><i class="coin f"></i><i class="coin f"></i><i class="coin e"></i><i class="coin e"></i><i class="coin e"></i><i class="coin e"></i><i class="coin e"></i><i class="coin e"></i><span class="over">+20</span></div>
+        <div class="lbl">450 pts · full</div>
+        <div class="row"><i class="coin f"></i><i class="coin f"></i><i class="coin f"></i><i class="coin f"></i><i class="coin f"></i><i class="coin f"></i><i class="coin f"></i><i class="coin f"></i><span class="over">+50</span></div>
+      </section>
+    </div>
+  </body>
+</html>

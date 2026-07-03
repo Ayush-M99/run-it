@@ -2,11 +2,15 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useTheme } from '../ThemeProvider';
 
-function msUntilMidnight(): number {
+// The scoring day is the UTC date: process_run buckets region_scores by the
+// run's UTC start date and the winners snapshot fires just past 00:00 UTC. The
+// countdown must target the same boundary — device-local midnight would be off
+// by 5.5 h for the IST audience and promise a reset that doesn't happen.
+function msUntilReset(): number {
   const now = new Date();
-  const midnight = new Date(now);
-  midnight.setHours(24, 0, 0, 0);
-  return midnight.getTime() - now.getTime();
+  const reset = new Date(now);
+  reset.setUTCHours(24, 0, 0, 0);
+  return reset.getTime() - now.getTime();
 }
 
 function fmt(ms: number): string {
@@ -19,10 +23,10 @@ function fmt(ms: number): string {
 
 export default function CountdownBadge() {
   const { palette, radii } = useTheme();
-  const [remaining, setRemaining] = useState(msUntilMidnight());
+  const [remaining, setRemaining] = useState(msUntilReset());
 
   useEffect(() => {
-    const id = setInterval(() => setRemaining(msUntilMidnight()), 1000);
+    const id = setInterval(() => setRemaining(msUntilReset()), 1000);
     return () => clearInterval(id);
   }, []);
 
@@ -33,17 +37,17 @@ export default function CountdownBadge() {
       style={[
         styles.badge,
         {
-          backgroundColor: urgent ? 'rgba(232,64,64,0.12)' : palette.landFill,
-          borderColor: urgent ? palette.red : palette.landEdge,
+          backgroundColor: urgent ? 'rgba(255,92,122,0.14)' : palette.surfaceAlt,
+          borderColor: urgent ? palette.red : palette.line,
           borderRadius: radii.pill,
         },
       ]}
     >
-      <Text style={[styles.label, { color: palette.parchmentMid }]}>Resets in</Text>
+      <Text style={[styles.label, { color: palette.muted }]}>Resets in</Text>
       <Text
         style={[
           styles.time,
-          { fontFamily: 'BebasNeue', color: urgent ? palette.red : palette.parchmentInk },
+          { fontFamily: 'SpaceGrotesk-Bold', color: urgent ? palette.red : palette.text },
         ]}
       >
         {fmt(remaining)}

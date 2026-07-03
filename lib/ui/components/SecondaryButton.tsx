@@ -1,5 +1,5 @@
 import React from 'react';
-import { TouchableOpacity, Text, StyleSheet, ViewStyle } from 'react-native';
+import { Pressable, Text, StyleSheet, ViewStyle } from 'react-native';
 import { useTheme } from '../ThemeProvider';
 
 interface SecondaryButtonProps {
@@ -10,25 +10,29 @@ interface SecondaryButtonProps {
 }
 
 export default function SecondaryButton({ label, onPress, disabled, style }: SecondaryButtonProps) {
-  const { palette, radii } = useTheme();
+  const { palette, radii, type, motion } = useTheme();
 
   return (
-    <TouchableOpacity
-      style={[
+    <Pressable
+      style={({ pressed }) => [
         styles.btn,
         {
-          borderColor: palette.landEdge,
+          borderColor: palette.lineStrong,
+          backgroundColor: palette.surfaceAlt,
           borderRadius: radii.md,
-          opacity: disabled ? 0.55 : 1,
+          opacity: disabled ? 0.55 : pressed ? motion.press.opacity : 1,
         },
+        pressed && !disabled && { transform: [{ scale: motion.press.scale }] },
         style,
       ]}
       onPress={onPress}
       disabled={disabled}
-      activeOpacity={0.75}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
     >
-      <Text style={[styles.label, { color: palette.parchmentInk }]}>{label.toUpperCase()}</Text>
-    </TouchableOpacity>
+      <Text style={[type.buttonSmall, { color: palette.text }]}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -37,8 +41,6 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 24,
     alignItems: 'center',
-    borderWidth: 1.5,
-    backgroundColor: 'transparent',
+    borderWidth: 1,
   },
-  label: { fontFamily: 'BebasNeue', fontSize: 18, letterSpacing: 1.2 },
 });

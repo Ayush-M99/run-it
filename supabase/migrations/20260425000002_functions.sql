@@ -18,27 +18,41 @@ grant execute on function public.regions_as_geojson() to anon, authenticated;
 -- Builds a LINESTRING from run_points, intersects against every region,
 -- sums per-region length in geography (meters), upserts region_scores
 -- for the user's current_date, marks run.processed_at.
+-- Returns the region points this run earned. Idempotent: the FOR UPDATE row
+-- lock + processed_at guard make repeat calls (client retry, crash replay, or
+-- a user invoking the RPC directly) score nothing — they just return the
+-- credit stored on the first pass, so a run can never be counted twice.
 
-create or replace function public.process_run(p_run_id uuid)
-returns void
+-- The return type changed (void → int); create-or-replace cannot do that.
+drop function if exists public.process_run(uuid);
+
+create function public.process_run(p_run_id uuid)
+returns int
 language plpgsql
 security definer set search_path = public
 as $$
 declare
   v_user_id uuid;
   v_date date;
+  v_processed timestamptz;
+  v_prior_credit int;
+  v_points int;
 begin
   -- Authorize: only the owner (or the service role) may process.
   -- Use the run's start date (not current_date) so backfilled / synthetic runs
   -- attribute to the day they happened.
-  select user_id, (started_at at time zone 'UTC')::date
-    into v_user_id, v_date
-    from runs where id = p_run_id;
+  select user_id, (started_at at time zone 'UTC')::date, processed_at, points_credited
+    into v_user_id, v_date, v_processed, v_prior_credit
+    from runs where id = p_run_id
+    for update;
   if v_user_id is null then
     raise exception 'run % not found', p_run_id;
   end if;
   if auth.uid() is not null and auth.uid() <> v_user_id then
     raise exception 'not authorized to process run %', p_run_id;
+  end if;
+  if v_processed is not null then
+    return v_prior_credit;
   end if;
 
   with line as (
@@ -65,17 +79,27 @@ begin
            )::numeric as dist_m
     from regions r, line
     where st_intersects(line.geom, st_makevalid(r.geom))
+  ),
+  scored as (
+    select s.region_id, s.dist_m, floor(s.dist_m / 10)::int as pts
+    from segments s
+    where s.dist_m > 0
+  ),
+  -- Data-modifying CTEs always execute, even when the outer query doesn't
+  -- reference them — so the upsert runs and the outer SELECT sums the credit.
+  upsert as (
+    insert into region_scores as rs (region_id, user_id, date, distance_m, points)
+    select scored.region_id, v_user_id, v_date, scored.dist_m, scored.pts
+    from scored
+    on conflict (region_id, user_id, date)
+    do update set
+      distance_m = rs.distance_m + excluded.distance_m,
+      points     = rs.points     + excluded.points
   )
-  insert into region_scores as rs (region_id, user_id, date, distance_m, points)
-  select s.region_id, v_user_id, v_date, s.dist_m, floor(s.dist_m / 10)::int
-  from segments s
-  where s.dist_m > 0
-  on conflict (region_id, user_id, date)
-  do update set
-    distance_m = rs.distance_m + excluded.distance_m,
-    points     = rs.points     + excluded.points;
+  select coalesce(sum(scored.pts), 0)::int into v_points from scored;
 
-  update runs set processed_at = now() where id = p_run_id;
+  update runs set processed_at = now(), points_credited = v_points where id = p_run_id;
+  return v_points;
 end;
 $$;
 
@@ -123,8 +147,14 @@ declare
   v_count int;
 begin
   with ranked as (
+    -- Tie-break MUST match current_region_leaders (points desc, distance_m desc,
+    -- user_id) so the live leader the map shows all day is the same user the
+    -- midnight snapshot records as the winner.
     select region_id, user_id, points,
-           row_number() over (partition by region_id order by points desc, user_id) as rk
+           row_number() over (
+             partition by region_id
+             order by points desc, distance_m desc, user_id
+           ) as rk
     from region_scores
     where date = p_date and points > 0
   )

@@ -1,0 +1,55 @@
+<!-- @dsCard group="Patterns" -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Run-It — Data States</title>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600;700&display=swap');
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; background: #0a0e16; color: #eaf0ff; padding: 30px 28px; }
+      .kicker { font-size: 11px; letter-spacing: 1.6px; text-transform: uppercase; font-weight: 700; color: #8893ac; }
+      .h { font-family: 'Space Grotesk'; font-weight: 700; font-size: 24px; letter-spacing: -0.3px; margin: 4px 0 6px; }
+      .sub { font-size: 12.5px; color: #8893ac; margin-bottom: 22px; max-width: 460px; line-height: 1.5; }
+      .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+      .state { background: #141a28; border: 1px solid rgba(255,255,255,0.09); border-radius: 18px; padding: 26px 18px; min-height: 190px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; }
+      .tag { font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; font-weight: 700; color: #8893ac; }
+      .spinner { width: 30px; height: 30px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.12); border-top-color: #fb4d7d; animation: spin 0.8s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      .skel { width: 100%; display: flex; flex-direction: column; gap: 9px; }
+      .bar { height: 12px; border-radius: 6px; background: linear-gradient(90deg, #1b2233, #232c41, #1b2233); background-size: 200% 100%; animation: shimmer 1.3s linear infinite; }
+      @keyframes shimmer { to { background-position: -200% 0; } }
+      .ico { font-size: 30px; }
+      .msg { font-family: 'Space Grotesk'; font-weight: 700; font-size: 15px; color: #eaf0ff; }
+      .hint { font-size: 12px; color: #8893ac; }
+      .retry { margin-top: 4px; background: #1b2233; border: 1px solid rgba(255,255,255,0.16); color: #eaf0ff; border-radius: 10px; padding: 8px 16px; font-family: 'Space Grotesk'; font-weight: 700; font-size: 13px; }
+      .err .msg { color: #ff5c7a; }
+    </style>
+  </head>
+  <body>
+    <div class="kicker">Patterns</div>
+    <div class="h">Data states — one &lt;DataState&gt;</div>
+    <div class="sub">Loading, empty, and error get a single shared treatment instead of today's spinner-vs-"Loading…"-vs-bespoke-empty mix. Every list and screen wraps its data in the same component.</div>
+    <div class="grid">
+      <div class="state">
+        <span class="tag">Loading</span>
+        <div class="spinner"></div>
+        <div class="skel"><div class="bar" style="width:90%"></div><div class="bar" style="width:70%"></div><div class="bar" style="width:80%"></div></div>
+      </div>
+      <div class="state">
+        <span class="tag">Empty</span>
+        <div class="ico">🗺️</div>
+        <div class="msg">No runs yet</div>
+        <div class="hint">Tap Run and take your first block.</div>
+      </div>
+      <div class="state err">
+        <span class="tag">Error</span>
+        <div class="ico">⚠️</div>
+        <div class="msg">Couldn't load</div>
+        <div class="hint">Check your connection.</div>
+        <div class="retry">Retry</div>
+      </div>
+    </div>
+  </body>
+</html>

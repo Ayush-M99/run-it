@@ -7,6 +7,7 @@ type AuthCtx = {
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ error?: string }>;
   signUp: (email: string, password: string, displayName: string) => Promise<{ error?: string }>;
+  signInWithGoogle: () => Promise<{ error?: string }>;
   startPreview: () => void;
   signOut: () => Promise<void>;
 };
@@ -53,6 +54,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email,
         password,
         options: { data: { display_name: displayName } },
+      });
+      return { error: error?.message };
+    },
+    signInWithGoogle: async () => {
+      const redirectTo = typeof window !== 'undefined' ? window.location.origin : undefined;
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo },
       });
       return { error: error?.message };
     },

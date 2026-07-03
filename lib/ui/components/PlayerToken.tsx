@@ -26,7 +26,7 @@ export default function PlayerToken({
   size = 'md',
   pulse = true,
 }: PlayerTokenProps) {
-  const { shadows } = useTheme();
+  const { shadows, palette } = useTheme();
   const color = userColorHex(userId);
   const dim = SIZE[size];
   const fontSize = FONT[size];
@@ -73,11 +73,12 @@ export default function PlayerToken({
             height: dim,
             borderRadius: dim / 2,
             backgroundColor: color,
+            borderColor: palette.tokenRing,
             ...shadows.token,
           },
         ]}
       >
-        <Text style={[styles.label, { fontSize }]}>{initials}</Text>
+        <Text style={[styles.label, { fontSize, color: palette.onPin }]}>{initials}</Text>
       </View>
     </View>
   );
@@ -95,10 +96,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2.5,
-    borderColor: '#FFFFFF',
   },
   label: {
-    color: '#FFFFFF',
     fontFamily: 'Inter-Bold',
     lineHeight: undefined,
   },

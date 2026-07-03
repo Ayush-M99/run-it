@@ -1,0 +1,61 @@
+<!-- @dsCard group="Patterns" -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Run-It — Map Home</title>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600;700&display=swap');
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+      .split { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; }
+      .pane { position: relative; overflow: hidden; }
+      .dark { background: radial-gradient(130% 100% at 25% 5%, #16203a 0%, #0a0e16 55%); --glass: rgba(18,24,38,0.72); --line: rgba(255,255,255,0.12); --surfaceAlt: rgba(27,34,51,0.85); --text: #eaf0ff; --muted: #8893ac; --rose: #fb4d7d; --gold: #ffd84a; --grid: rgba(127,140,180,0.09); }
+      .light { background: radial-gradient(130% 100% at 25% 5%, #e3ebf5 0%, #eef1f5 55%); --glass: rgba(255,255,255,0.78); --line: rgba(20,26,36,0.10); --surfaceAlt: rgba(237,240,244,0.92); --text: #141a24; --muted: #6b7686; --rose: #e11d48; --gold: #d99a24; --grid: rgba(60,80,120,0.08); }
+      .map { position: absolute; inset: 0; background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 48px 48px; }
+      .blob { position: absolute; border-radius: 46% 54% 60% 40%; opacity: 0.14; filter: blur(2px); }
+      .topbar { position: absolute; top: 16px; left: 14px; right: 14px; display: flex; align-items: center; justify-content: space-between; background: var(--glass); backdrop-filter: blur(16px); border: 1px solid var(--line); border-radius: 18px; padding: 11px 15px; box-shadow: 0 10px 24px rgba(0,0,0,0.3); }
+      .brand { font-family: 'Space Grotesk'; font-weight: 700; font-size: 18px; letter-spacing: -0.3px; color: var(--text); }
+      .brand b { color: var(--rose); }
+      .cd { display: inline-flex; align-items: center; gap: 7px; background: var(--surfaceAlt); border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; }
+      .cd .t { font-family: 'Space Grotesk'; font-weight: 700; font-size: 14px; color: var(--text); }
+      .cd .c { font-size: 8.5px; letter-spacing: 0.8px; text-transform: uppercase; color: var(--muted); }
+      .pinwrap { position: absolute; width: 38px; height: 48px; }
+      .shadow { position: absolute; left: 50%; top: 42px; width: 20px; height: 6px; border-radius: 50%; background: rgba(0,0,0,0.45); filter: blur(3px); transform: translateX(-50%); }
+      .halo { position: absolute; left: 50%; top: -5px; width: 50px; height: 50px; border-radius: 50%; filter: blur(8px); opacity: 0.5; transform: translateX(-50%); animation: pulse 1.6s ease-in-out infinite; }
+      @keyframes pulse { 0% { transform: translateX(-50%) scale(1); opacity: 0.5; } 70% { transform: translateX(-50%) scale(1.55); opacity: 0; } 100% { opacity: 0; } }
+      .teardrop { position: absolute; top: 0; left: 0; width: 38px; height: 38px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); box-shadow: 0 8px 14px rgba(0,0,0,0.5); overflow: hidden; }
+      .gloss { position: absolute; inset: 0; background: radial-gradient(58% 48% at 32% 26%, rgba(255,255,255,0.6), transparent 60%); }
+      .face { position: absolute; top: 5px; left: 5px; width: 28px; height: 28px; border-radius: 50%; background: rgba(8,11,18,0.5); display: grid; place-items: center; font: 700 13px 'Space Grotesk'; color: #fff; }
+      .mine .face { box-shadow: 0 0 0 2px var(--gold) inset; }
+      .themetag { position: absolute; bottom: 16px; left: 16px; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; }
+      .dark .themetag { background: rgba(123,192,255,0.16); color: #7cc0ff; }
+      .light .themetag { background: rgba(37,99,235,0.12); color: #2563eb; }
+    </style>
+  </head>
+  <body>
+    <div class="split">
+      <section class="pane dark">
+        <div class="map"></div>
+        <div class="blob" style="width:160px;height:150px;left:30px;top:150px;background:hsl(210,70%,55%)"></div>
+        <div class="blob" style="width:140px;height:130px;right:20px;top:240px;background:hsl(150,68%,50%)"></div>
+        <div class="topbar"><span class="brand">RUN·<b>IT</b></span><span class="cd"><span class="t">07:42:18</span><span class="c">reset</span></span></div>
+        <div class="pinwrap" style="left:70px;top:200px"><div class="shadow"></div><div class="halo" style="background:hsl(210,70%,55%)"></div><div class="teardrop" style="background:hsl(210,70%,55%)"><div class="gloss"></div></div><div class="face">A</div></div>
+        <div class="pinwrap mine" style="right:54px;top:280px"><div class="shadow"></div><div class="halo" style="background:hsl(150,68%,50%)"></div><div class="teardrop" style="background:hsl(150,68%,50%)"><div class="gloss"></div></div><div class="face">J</div></div>
+        <div class="pinwrap" style="left:140px;top:360px"><div class="shadow"></div><div class="halo" style="background:hsl(330,70%,55%)"></div><div class="teardrop" style="background:hsl(330,70%,55%)"><div class="gloss"></div></div><div class="face">M</div></div>
+        <span class="themetag">Aurora Night · live leaders pulse</span>
+      </section>
+      <section class="pane light">
+        <div class="map"></div>
+        <div class="blob" style="width:160px;height:150px;left:30px;top:150px;background:hsl(210,70%,55%)"></div>
+        <div class="blob" style="width:140px;height:130px;right:20px;top:240px;background:hsl(150,68%,50%)"></div>
+        <div class="topbar"><span class="brand">RUN·<b>IT</b></span><span class="cd"><span class="t">07:42:18</span><span class="c">reset</span></span></div>
+        <div class="pinwrap" style="left:70px;top:200px"><div class="shadow"></div><div class="halo" style="background:hsl(210,70%,55%)"></div><div class="teardrop" style="background:hsl(210,70%,55%)"><div class="gloss"></div></div><div class="face">A</div></div>
+        <div class="pinwrap mine" style="right:54px;top:280px"><div class="shadow"></div><div class="halo" style="background:hsl(150,68%,50%)"></div><div class="teardrop" style="background:hsl(150,68%,50%)"><div class="gloss"></div></div><div class="face">J</div></div>
+        <div class="pinwrap" style="left:140px;top:360px"><div class="shadow"></div><div class="halo" style="background:hsl(330,70%,55%)"></div><div class="teardrop" style="background:hsl(330,70%,55%)"><div class="gloss"></div></div><div class="face">M</div></div>
+        <span class="themetag">Voyager · live leaders pulse</span>
+      </section>
+    </div>
+  </body>
+</html>

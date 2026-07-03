@@ -9,6 +9,7 @@ create extension if not exists pgcrypto;
 create table if not exists profiles (
   user_id uuid primary key references auth.users on delete cascade,
   display_name text not null,
+  marker_color text,
   created_at timestamptz not null default now()
 );
 
@@ -25,8 +26,13 @@ create table if not exists runs (
   started_at timestamptz not null,
   ended_at timestamptz not null,
   distance_m numeric not null check (distance_m >= 0),
-  processed_at timestamptz
+  processed_at timestamptz,
+  -- Region points credited by process_run — persisted so a retried upload can
+  -- still report the score the run actually earned.
+  points_credited int not null default 0
 );
+-- Upgrade path for databases created before points_credited existed.
+alter table runs add column if not exists points_credited int not null default 0;
 create index if not exists runs_user_idx on runs (user_id, started_at desc);
 
 create table if not exists run_points (
@@ -44,6 +50,7 @@ create table if not exists region_scores (
   distance_m numeric not null default 0,
   points int not null default 0,
   primary key (region_id, user_id, date),
+  -- FK to profiles lets PostgREST resolve the join in leaderboard queries.
   constraint region_scores_profile_fkey foreign key (user_id) references profiles(user_id) on delete cascade
 );
 create index if not exists region_scores_lookup
@@ -113,9 +120,11 @@ drop policy if exists runs_insert_own on runs;
 create policy runs_insert_own on runs
   for insert with check (auth.uid() = user_id);
 
+-- No client update policy on runs: the app never updates a run directly, and an
+-- unrestricted owner-update let a user null their own processed_at and re-call
+-- process_run for unlimited score credit. processed_at / points_credited are
+-- written only by the SECURITY DEFINER process_run.
 drop policy if exists runs_update_own on runs;
-create policy runs_update_own on runs
-  for update using (auth.uid() = user_id);
 
 -- run_points: owner only (joined through runs).
 drop policy if exists run_points_select_own on run_points;

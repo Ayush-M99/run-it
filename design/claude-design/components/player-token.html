@@ -1,0 +1,72 @@
+<!-- @dsCard group="Components" -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Run-It — Player Token</title>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600;700&display=swap');
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+      .split { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; }
+      .pane { padding: 34px 30px; }
+      .dark { background: #0a0e16; color: #eaf0ff; --ring: #ffffff; }
+      .light { background: #eef1f5; color: #141a24; --ring: #ffffff; }
+      .themetag { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; display: inline-block; margin-bottom: 8px; }
+      .dark .themetag { background: rgba(123,192,255,0.14); color: #7cc0ff; }
+      .light .themetag { background: rgba(37,99,235,0.10); color: #2563eb; }
+      .note { font-size: 12px; opacity: 0.6; margin: 8px 0 26px; max-width: 280px; line-height: 1.5; }
+      .toks { display: flex; align-items: center; gap: 28px; }
+      .wrap { position: relative; display: grid; place-items: center; }
+      .tok { border-radius: 50%; border: 2.5px solid var(--ring); display: grid; place-items: center; color: #fff; font-family: 'Inter'; font-weight: 700; box-shadow: 0 6px 12px rgba(0,0,0,0.45); position: relative; z-index: 1; }
+      .pulse { position: absolute; border-radius: 50%; z-index: 0; animation: pulse 1.5s ease-in-out infinite; }
+      @keyframes pulse { 0% { transform: scale(1); opacity: 0.5; } 100% { transform: scale(1.6); opacity: 0; } }
+      .cap { display: block; text-align: center; font-size: 10.5px; letter-spacing: 1px; text-transform: uppercase; font-weight: 700; opacity: 0.5; margin-top: 14px; }
+    </style>
+  </head>
+  <body>
+    <div class="split">
+      <section class="pane dark">
+        <span class="themetag">Aurora Night</span>
+        <div class="note">Every player is a deterministic HSL hue from their user id — the board is readable without avatars. A white ring + soft shadow lift the token off any surface; an optional pulse marks "live".</div>
+        <div class="toks">
+          <div>
+            <div class="wrap" style="width:90px;height:90px">
+              <div class="pulse" style="width:56px;height:56px;background:hsl(210,70%,55%)"></div>
+              <div class="tok" style="width:56px;height:56px;background:hsl(210,70%,55%);font-size:22px">A</div>
+            </div><span class="cap">lg · pulse</span>
+          </div>
+          <div>
+            <div class="wrap" style="width:64px;height:64px"><div class="tok" style="width:40px;height:40px;background:hsl(330,70%,55%);font-size:16px">M</div></div>
+            <span class="cap">md</span>
+          </div>
+          <div>
+            <div class="wrap" style="width:46px;height:46px"><div class="tok" style="width:28px;height:28px;background:hsl(150,68%,50%);font-size:11px">J</div></div>
+            <span class="cap">sm</span>
+          </div>
+        </div>
+      </section>
+      <section class="pane light">
+        <span class="themetag">Voyager</span>
+        <div class="note">The same hues read on light surfaces; the ring keeps contrast against the card.</div>
+        <div class="toks">
+          <div>
+            <div class="wrap" style="width:90px;height:90px">
+              <div class="pulse" style="width:56px;height:56px;background:hsl(210,70%,55%)"></div>
+              <div class="tok" style="width:56px;height:56px;background:hsl(210,70%,55%);font-size:22px">A</div>
+            </div><span class="cap">lg · pulse</span>
+          </div>
+          <div>
+            <div class="wrap" style="width:64px;height:64px"><div class="tok" style="width:40px;height:40px;background:hsl(330,70%,55%);font-size:16px">M</div></div>
+            <span class="cap">md</span>
+          </div>
+          <div>
+            <div class="wrap" style="width:46px;height:46px"><div class="tok" style="width:28px;height:28px;background:hsl(150,68%,50%);font-size:11px">J</div></div>
+            <span class="cap">sm</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>

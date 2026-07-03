@@ -48,15 +48,15 @@ export default function Toast({ message, visible, onHide, duration = 2500 }: Toa
       style={[
         styles.toast,
         {
-          backgroundColor: palette.ink,
+          backgroundColor: palette.surface,
           borderRadius: radii.pill,
-          borderColor: palette.glowGold,
+          borderColor: palette.rose,
           zIndex: z.toast,
         },
         animStyle,
       ]}
     >
-      <Text style={[styles.text, { color: palette.cream }]}>{message}</Text>
+      <Text style={[styles.text, { color: palette.white }]}>{message}</Text>
     </Animated.View>
   );
 }

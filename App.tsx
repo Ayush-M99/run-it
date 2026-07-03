@@ -1,31 +1,24 @@
-import { useEffect, useState } from 'react';
-import {
-  Platform,
-  StyleSheet,
-  View,
-  Text,
-  TouchableOpacity,
-  ActivityIndicator,
-} from 'react-native';
+import { Platform, StyleSheet, View, ActivityIndicator } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import Mapbox from '@rnmapbox/maps';
-import Constants from 'expo-constants';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from './lib/auth';
-import { ThemeProvider, useAppFonts, palette as P } from './lib/ui';
+import { ThemeProvider, useAppFonts, useTheme } from './lib/ui';
+import { ErrorBoundary } from './lib/ui/components';
 import SignIn from './screens/SignIn';
 import MapHome from './screens/MapHome';
 import Run from './screens/Run';
 import Leaderboard from './screens/Leaderboard';
 import Profile from './screens/Profile';
 import RunSummary from './screens/RunSummary';
-
-const MAPBOX_TOKEN =
-  process.env.EXPO_PUBLIC_MAPBOX_PUBLIC_TOKEN ??
-  (Constants.expoConfig?.extra?.mapboxPublicToken as string | undefined);
+import Marathons from './screens/Marathons';
+import MarathonDetail from './screens/MarathonDetail';
+import OrganizerConsole from './screens/OrganizerConsole';
 
 type RootStack = {
   Tabs: undefined;
@@ -37,41 +30,62 @@ type RootStack = {
     pointCount: number;
     coords: [number, number][];
     userId: string;
+    /** Regions you lead after this run — drives the "You took X" banner. */
+    claimedRegions?: string[];
   };
+  MarathonDetail: { marathonId: string };
+  OrganizerConsole: undefined;
 };
 
-type Tabs = { Map: undefined; Run: undefined; Profile: undefined };
+type Tabs = { Map: undefined; Run: undefined; Marathons: undefined; Profile: undefined };
 
 const Stack = createNativeStackNavigator<RootStack>();
 const Tab = createBottomTabNavigator<Tabs>();
 
-const navTheme = {
-  dark: false,
-  fonts: undefined as any,
-  colors: {
-    background: P.parchment,
-    card: P.ink,
-    text: P.cream,
-    border: P.landEdge,
-    primary: P.yellow,
-    notification: P.red,
-  },
-};
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
+});
+
+function useNavTheme() {
+  const { palette, mode } = useTheme();
+  return {
+    ...DefaultTheme,
+    dark: mode === 'dark',
+    fonts: DefaultTheme.fonts,
+    colors: {
+      ...DefaultTheme.colors,
+      background: palette.bg,
+      card: palette.surface,
+      text: palette.text,
+      border: palette.line,
+      primary: palette.rose,
+      notification: palette.rose,
+    },
+  };
+}
 
 function TabsNav({ navigation }: any) {
+  const { palette } = useTheme();
   return (
     <Tab.Navigator
       screenOptions={{
-        headerStyle: { backgroundColor: P.ink },
-        headerTintColor: P.cream,
-        headerTitleStyle: { fontFamily: 'BebasNeue', fontSize: 22 },
-        tabBarStyle: { backgroundColor: P.ink, borderTopColor: P.landEdge },
-        tabBarActiveTintColor: P.yellow,
-        tabBarInactiveTintColor: P.dim,
+        headerStyle: { backgroundColor: palette.surface },
+        headerTintColor: palette.text,
+        headerTitleStyle: { fontFamily: 'SpaceGrotesk-Bold', fontSize: 20 },
+        tabBarStyle: { backgroundColor: palette.bgElev, borderTopColor: palette.line },
+        tabBarActiveTintColor: palette.rose,
+        tabBarInactiveTintColor: palette.muted,
         tabBarLabelStyle: { fontFamily: 'Inter', fontSize: 11 },
       }}
     >
-      <Tab.Screen name="Map" options={{ title: 'Map', headerShown: false }}>
+      <Tab.Screen
+        name="Map"
+        options={{
+          title: 'Map',
+          headerShown: false,
+          tabBarIcon: ({ color, size }) => <Ionicons name="map" size={size} color={color} />,
+        }}
+      >
         {() => (
           <MapHome
             onRegionTap={(regionId, regionName) =>
@@ -80,14 +94,36 @@ function TabsNav({ navigation }: any) {
           />
         )}
       </Tab.Screen>
-      <Tab.Screen name="Run" component={Run} options={{ title: 'Run', headerShown: false }} />
+      <Tab.Screen
+        name="Run"
+        component={Run}
+        options={{
+          title: 'Run',
+          headerShown: false,
+          tabBarIcon: ({ color, size }) => (
+            <MaterialCommunityIcons name="run" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Marathons"
+        component={Marathons}
+        options={{
+          title: 'Races',
+          headerShown: false,
+          tabBarIcon: ({ color, size }) => (
+            <MaterialCommunityIcons name="trophy" size={size} color={color} />
+          ),
+        }}
+      />
       <Tab.Screen
         name="Profile"
         component={Profile}
         options={{
           title: 'Profile',
-          headerStyle: { backgroundColor: P.parchment },
-          headerTintColor: P.ink,
+          headerStyle: { backgroundColor: palette.bg },
+          headerTintColor: palette.text,
+          tabBarIcon: ({ color, size }) => <Ionicons name="person" size={size} color={color} />,
         }}
       />
     </Tab.Navigator>
@@ -96,29 +132,27 @@ function TabsNav({ navigation }: any) {
 
 function Gate() {
   const { session, loading } = useAuth();
+  const { palette } = useTheme();
+  const navTheme = useNavTheme();
   const [fontsLoaded, fontsError] = useAppFonts();
 
   if (loading || (!fontsLoaded && !fontsError)) {
     return (
-      <View style={[styles.center, { backgroundColor: P.parchment }]}>
-        <ActivityIndicator color={P.ink} />
+      <View style={[styles.center, { backgroundColor: palette.bg }]}>
+        <ActivityIndicator color={palette.rose} />
       </View>
     );
   }
 
   if (!session) return <SignIn />;
 
-  if (Platform.OS === 'web' && session.access_token === 'preview-token') {
-    return <WebPreviewShell />;
-  }
-
   return (
     <NavigationContainer theme={navTheme}>
       <Stack.Navigator
         screenOptions={{
-          headerStyle: { backgroundColor: P.ink },
-          headerTintColor: P.cream,
-          headerTitleStyle: { fontFamily: 'BebasNeue', fontSize: 20 },
+          headerStyle: { backgroundColor: palette.surface },
+          headerTintColor: palette.text,
+          headerTitleStyle: { fontFamily: 'SpaceGrotesk-Bold', fontSize: 19 },
         }}
       >
         <Stack.Screen name="Tabs" component={TabsNav} options={{ headerShown: false }} />
@@ -132,6 +166,16 @@ function Gate() {
           component={RunSummary}
           options={{ headerShown: false, presentation: 'modal' }}
         />
+        <Stack.Screen
+          name="MarathonDetail"
+          component={MarathonDetail}
+          options={{ headerShown: false, presentation: 'modal' }}
+        />
+        <Stack.Screen
+          name="OrganizerConsole"
+          component={OrganizerConsole}
+          options={{ title: 'Host console' }}
+        />
       </Stack.Navigator>
     </NavigationContainer>
   );
@@ -141,97 +185,57 @@ function LeaderboardScreen({ route }: any) {
   return <Leaderboard regionId={route.params.regionId} regionName={route.params.regionName} />;
 }
 
-function WebPreviewShell() {
-  const [tab, setTab] = useState<'map' | 'run' | 'profile'>('map');
-
+// On web, present the app inside a centred phone-width frame so the demo reads as
+// a mobile product rather than a stretched full-bleed page. No-op on device.
+function AppFrame({ children }: { children: React.ReactNode }) {
+  const { palette } = useTheme();
+  if (Platform.OS !== 'web') return <>{children}</>;
   return (
-    <View style={styles.previewRoot}>
-      <View style={styles.previewNav}>
-        <Text style={styles.previewBrand}>RUN-IT</Text>
-        <View style={styles.previewTabs}>
-          <PreviewTab label="Map" active={tab === 'map'} onPress={() => setTab('map')} />
-          <PreviewTab label="Run" active={tab === 'run'} onPress={() => setTab('run')} />
-          <PreviewTab
-            label="Profile"
-            active={tab === 'profile'}
-            onPress={() => setTab('profile')}
-          />
-        </View>
-      </View>
-
-      <View style={styles.previewBody}>
-        {tab === 'map' && <MapHome onRegionTap={() => setTab('map')} />}
-        {tab === 'run' && <Run navigation={{ navigate: () => setTab('map') }} />}
-        {tab === 'profile' && <Profile />}
+    <View style={styles.webPage}>
+      <View style={[styles.webFrame, { backgroundColor: palette.bg, borderColor: palette.line }]}>
+        {children}
       </View>
     </View>
   );
 }
 
-function PreviewTab({
-  label,
-  active,
-  onPress,
-}: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <TouchableOpacity
-      style={[styles.previewTab, active && styles.previewTabActive]}
-      onPress={onPress}
-    >
-      <Text style={[styles.previewTabText, active && styles.previewTabTextActive]}>{label}</Text>
-    </TouchableOpacity>
-  );
+function ThemedStatusBar() {
+  const { mode } = useTheme();
+  return <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />;
 }
 
 export default function App() {
-  useEffect(() => {
-    if (!MAPBOX_TOKEN || MAPBOX_TOKEN.startsWith('PASTE_')) {
-      console.warn(
-        'Mapbox token missing. Set EXPO_PUBLIC_MAPBOX_PUBLIC_TOKEN in .env or app.json -> extra.mapboxPublicToken.',
-      );
-      return;
-    }
-    Mapbox.setAccessToken(MAPBOX_TOKEN);
-  }, []);
-
   return (
-    <ThemeProvider>
-      <AuthProvider>
-        <Gate />
-        <StatusBar style="light" />
-      </AuthProvider>
-    </ThemeProvider>
+    <SafeAreaProvider>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          <AuthProvider>
+            <AppFrame>
+              <ErrorBoundary>
+                <Gate />
+              </ErrorBoundary>
+            </AppFrame>
+            <ThemedStatusBar />
+          </AuthProvider>
+        </ThemeProvider>
+      </QueryClientProvider>
+    </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  previewRoot: { flex: 1, backgroundColor: P.parchment },
-  previewNav: {
-    height: 72,
-    backgroundColor: P.ink,
-    flexDirection: 'row',
+  webPage: {
+    flex: 1,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 22,
-    borderBottomWidth: 2,
-    borderBottomColor: P.yellow,
+    backgroundColor: '#05070C',
   },
-  previewBrand: { color: P.yellow, fontFamily: 'BebasNeue', fontSize: 30, letterSpacing: 4 },
-  previewTabs: { flexDirection: 'row', gap: 10 },
-  previewTab: {
-    borderWidth: 1,
-    borderColor: P.landEdge,
-    borderRadius: 8,
-    paddingHorizontal: 18,
-    paddingVertical: 9,
+  webFrame: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 460,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    overflow: 'hidden',
   },
-  previewTabActive: { backgroundColor: P.yellow, borderColor: P.yellow },
-  previewTabText: { color: P.cream, fontFamily: 'Inter-Bold', fontSize: 12 },
-  previewTabTextActive: { color: P.ink },
-  previewBody: { flex: 1, minHeight: 0 },
 });

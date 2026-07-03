@@ -1,6 +1,12 @@
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Pressable } from 'react-native';
-import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, {
+  runOnJS,
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+} from 'react-native-reanimated';
 import { useTheme } from '../ThemeProvider';
 import PlayerToken from './PlayerToken';
 
@@ -11,6 +17,8 @@ interface ChallengeCardProps {
   ownerName?: string;
   points?: number;
   distanceKm?: number;
+  /** True when the signed-in user currently holds this region. */
+  isMine?: boolean;
   onOpenLeaderboard: () => void;
   onDismiss: () => void;
 }
@@ -22,82 +30,125 @@ export default function ChallengeCard({
   ownerName,
   points,
   distanceKm,
+  isMine = false,
   onOpenLeaderboard,
   onDismiss,
 }: ChallengeCardProps) {
   const { palette, radii, shadows } = useTheme();
+  const insets = useSafeAreaInsets();
   const translateY = useSharedValue(300);
+  const [rendered, setRendered] = useState(false);
+  const unmount = useCallback(() => setRendered(false), []);
 
   useEffect(() => {
-    translateY.value = withSpring(visible ? 0 : 300, { damping: 20, stiffness: 200 });
-  }, [visible, translateY]);
+    if (visible) setRendered(true);
+  }, [visible]);
+
+  useEffect(() => {
+    translateY.value = withSpring(
+      visible ? 0 : 300,
+      { damping: 20, stiffness: 200 },
+      (finished) => {
+        'worklet';
+        if (finished && !visible) runOnJS(unmount)();
+      },
+    );
+  }, [visible, translateY, unmount]);
 
   const animStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: translateY.value }],
   }));
 
-  if (!visible && translateY.value >= 299) return null;
+  if (!rendered) return null;
 
   return (
     <>
-      <Pressable style={styles.backdrop} onPress={onDismiss} />
+      <Pressable
+        style={[styles.backdrop, { backgroundColor: palette.scrim }]}
+        onPress={onDismiss}
+      />
       <Animated.View
         style={[
           styles.card,
           {
-            backgroundColor: palette.cream,
-            borderColor: palette.landEdge,
+            backgroundColor: palette.glass,
+            borderColor: palette.line,
             borderTopLeftRadius: radii.xl,
             borderTopRightRadius: radii.xl,
+            paddingBottom: insets.bottom + 20,
             ...shadows.lift,
           },
           animStyle,
         ]}
       >
-        <View style={[styles.handle, { backgroundColor: palette.landEdge }]} />
+        <View style={[styles.handle, { backgroundColor: palette.lineStrong }]} />
 
         <View style={styles.header}>
           {ownerUserId && <PlayerToken userId={ownerUserId} label={ownerName} size="sm" />}
           <View style={{ flex: 1 }}>
-            <Text style={[styles.category, { color: palette.blue }]}>Territory</Text>
-            <Text style={[styles.regionName, { color: palette.ink }]}>{regionName}</Text>
+            <Text style={[styles.category, { color: isMine ? palette.gold : palette.rose }]}>
+              {isMine ? 'You hold this' : 'Territory'}
+            </Text>
+            <Text style={[styles.regionName, { color: palette.text }]} numberOfLines={2}>
+              {regionName}
+            </Text>
           </View>
         </View>
 
-        {ownerName && (
+        {ownerUserId && (
           <View
-            style={[styles.statRow, { backgroundColor: palette.landFill, borderRadius: radii.md }]}
+            style={[
+              styles.statRow,
+              {
+                backgroundColor: palette.surfaceAlt,
+                borderRadius: radii.md,
+                borderWidth: isMine ? 1 : 0,
+                borderColor: palette.gold,
+              },
+            ]}
           >
-            <StatChip label="Leader" value={ownerName} color={palette.parchmentInk} />
+            <StatChip
+              label="Leader"
+              value={isMine ? 'You' : (ownerName ?? 'Runner')}
+              color={isMine ? palette.gold : palette.text}
+            />
             {points != null && (
-              <StatChip label="Points" value={String(points)} color={palette.blue} />
+              <StatChip label="Points" value={String(points)} color={palette.blueText} />
             )}
             {distanceKm != null && (
               <StatChip
                 label="Distance"
                 value={`${distanceKm.toFixed(1)} km`}
-                color={palette.parchmentInk}
+                color={palette.text}
               />
             )}
           </View>
         )}
 
-        {!ownerName && (
-          <Text style={[styles.unclaimed, { color: palette.parchmentMid }]}>
+        {!ownerUserId && (
+          <Text style={[styles.unclaimed, { color: palette.muted }]}>
             No one has claimed this territory yet. Be the first!
           </Text>
         )}
 
         <TouchableOpacity
-          style={[styles.primaryBtn, { backgroundColor: palette.yellow, borderRadius: radii.md }]}
+          style={[styles.primaryBtn, { backgroundColor: palette.blue, borderRadius: radii.md }]}
           onPress={onOpenLeaderboard}
           activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel={`Open ${regionName} leaderboard`}
         >
-          <Text style={[styles.primaryBtnText, { color: palette.ink }]}>Open leaderboard</Text>
+          <Text style={[styles.primaryBtnText, { color: palette.white }]}>Open leaderboard</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.dismissBtn} onPress={onDismiss}>
-          <Text style={[styles.dismissText, { color: palette.parchmentMid }]}>Dismiss</Text>
+        <TouchableOpacity
+          style={styles.dismissBtn}
+          onPress={onDismiss}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss"
+        >
+          <Text style={[styles.dismissText, { color: palette.muted }]}>Dismiss</Text>
         </TouchableOpacity>
       </Animated.View>
     </>
@@ -108,7 +159,7 @@ function StatChip({ label, value, color }: { label: string; value: string; color
   const { palette } = useTheme();
   return (
     <View style={styles.chip}>
-      <Text style={[styles.chipLabel, { color: palette.parchmentMid }]}>{label}</Text>
+      <Text style={[styles.chipLabel, { color: palette.muted }]}>{label}</Text>
       <Text style={[styles.chipValue, { color }]}>{value}</Text>
     </View>
   );
@@ -117,7 +168,6 @@ function StatChip({ label, value, color }: { label: string; value: string; color
 const styles = StyleSheet.create({
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(26,26,46,0.3)',
   },
   card: {
     position: 'absolute',
@@ -126,7 +176,6 @@ const styles = StyleSheet.create({
     right: 0,
     borderWidth: 1.5,
     padding: 20,
-    paddingBottom: 36,
   },
   handle: {
     width: 40,
@@ -149,9 +198,9 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   regionName: {
-    fontFamily: 'BebasNeue',
-    fontSize: 28,
-    letterSpacing: 1,
+    fontFamily: 'SpaceGrotesk-Bold',
+    fontSize: 24,
+    letterSpacing: -0.3,
   },
   statRow: {
     flexDirection: 'row',

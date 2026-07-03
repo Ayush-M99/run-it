@@ -1,0 +1,67 @@
+<!-- @dsCard group="Components" -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Run-It — Buttons</title>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600;700&display=swap');
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+      .split { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; }
+      .pane { padding: 34px 30px; }
+      .dark { background: #0a0e16; }
+      .light { background: #eef1f5; }
+      .dark { --surfaceAlt: #1b2233; --lineStrong: rgba(255,255,255,0.16); --text: #eaf0ff; --muted: #8893ac; --blue: #3b82f6; --red: #ff5c7a; }
+      .light { --surfaceAlt: #edf0f4; --lineStrong: rgba(20,26,36,0.18); --text: #141a24; --muted: #6b7686; --blue: #2563eb; --red: #dc2626; }
+      .themetag { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; display: inline-block; margin-bottom: 22px; }
+      .dark .themetag { background: rgba(123,192,255,0.14); color: #7cc0ff; }
+      .light .themetag { background: rgba(37,99,235,0.10); color: #2563eb; }
+      .stack { display: flex; flex-direction: column; gap: 14px; max-width: 300px; }
+      .lbl { font-size: 10.5px; letter-spacing: 1.2px; text-transform: uppercase; font-weight: 700; color: var(--muted); margin-top: 8px; }
+      .btn { border-radius: 13px; padding: 15px 24px; text-align: center; font-family: 'Space Grotesk'; font-weight: 700; font-size: 16px; letter-spacing: 0.2px; border: 0; }
+      .primary { background: var(--blue); color: #fff; }
+      .danger { background: var(--red); color: #fff; }
+      .secondary { background: var(--surfaceAlt); color: var(--text); border: 1px solid var(--lineStrong); padding: 14px 24px; font-size: 15px; }
+      .disabled { opacity: 0.55; }
+      .pressed { transform: scale(0.97); opacity: 0.9; }
+      .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,0.4); border-top-color: #fff; margin: 0 auto; animation: spin 0.8s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+  </head>
+  <body>
+    <div class="split">
+      <section class="pane dark">
+        <span class="themetag">Aurora Night</span>
+        <div class="stack">
+          <div class="lbl">Primary · CTA</div>
+          <div class="btn primary">Start run</div>
+          <div class="lbl">Primary · danger</div>
+          <div class="btn danger">Stop run</div>
+          <div class="lbl">Secondary</div>
+          <div class="btn secondary">Open leaderboard</div>
+          <div class="lbl">Pressed · disabled · loading</div>
+          <div class="btn primary pressed">Start run</div>
+          <div class="btn primary disabled">Saving…</div>
+          <div class="btn primary"><div class="spinner"></div></div>
+        </div>
+      </section>
+      <section class="pane light">
+        <span class="themetag">Voyager</span>
+        <div class="stack">
+          <div class="lbl">Primary · CTA</div>
+          <div class="btn primary">Start run</div>
+          <div class="lbl">Primary · danger</div>
+          <div class="btn danger">Stop run</div>
+          <div class="lbl">Secondary</div>
+          <div class="btn secondary">Open leaderboard</div>
+          <div class="lbl">Pressed · disabled · loading</div>
+          <div class="btn primary pressed">Start run</div>
+          <div class="btn primary disabled">Saving…</div>
+          <div class="btn primary"><div class="spinner"></div></div>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>
