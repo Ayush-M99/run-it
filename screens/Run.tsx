@@ -8,11 +8,12 @@ import {
   useLiveRun,
   clearActiveRun,
   recoverActiveRun,
+  genRunId,
   type RunPoint,
 } from '../lib/location';
 import { uploadRun, fetchRegions, fetchTodayLeaders } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { pathDistanceMeters } from '../lib/distance';
+import { pathDistanceMeters, haversine } from '../lib/distance';
 import { useTheme } from '../lib/ui';
 import {
   PrimaryButton,
@@ -35,6 +36,11 @@ import {
 type RegionBBox = { minX: number; minY: number; maxX: number; maxY: number };
 type RegionRow = { id: number; name: string; geom: GeoJSON.Polygon; bb: RegionBBox };
 
+// A finished run waiting to reach the server. Held (with the crash buffer kept
+// intact) after a failed upload so the user can retry — losing a recorded run
+// to a dead spot is the one unforgivable failure for this product.
+type PendingRun = { runId: string; startedAt: number; endedAt: number; points: RunPoint[] };
+
 const IS_WEB = Platform.OS === 'web';
 
 export default function Run({ navigation }: any) {
@@ -45,8 +51,10 @@ export default function Run({ navigation }: any) {
   const [active, setActive] = useState(false);
   const [presenceOptIn, setPresenceOptIn] = useState(preview);
   const [busy, setBusy] = useState(false);
+  const [pendingRun, setPendingRun] = useState<PendingRun | null>(null);
   const [, setTick] = useState(0);
   const startedRef = useRef<number | null>(null);
+  const webRunIdRef = useRef<string | null>(null);
 
   // Point sources: native reads the background-task buffer; web/preview keep a
   // local buffer (browser geolocation, or a played-back mock route).
@@ -134,9 +142,52 @@ export default function Run({ navigation }: any) {
     properties: {},
     geometry: { type: 'LineString', coordinates: points.map((p) => [p.lng, p.lat]) },
   };
-  const lastPoint: [number, number] | undefined = points.length
-    ? [points[points.length - 1].lng, points[points.length - 1].lat]
-    : undefined;
+  const lastPoint = useMemo<[number, number] | undefined>(
+    () =>
+      points.length ? [points[points.length - 1].lng, points[points.length - 1].lat] : undefined,
+    [points],
+  );
+
+  // Live estimate of scoreable distance: only meters run INSIDE region polygons
+  // earn points (the server measures the exact intersection), so the HUD must
+  // not promise floor(totalDistance/10). Incremental — only new segments are
+  // evaluated each tick; a regions change rebuilds from scratch.
+  const inRegionAccum = useRef({ idx: 0, dist: 0 });
+  const [inRegionDist, setInRegionDist] = useState(0);
+  useEffect(() => {
+    inRegionAccum.current = { idx: 0, dist: 0 };
+    setInRegionDist(0);
+  }, [regions]);
+  useEffect(() => {
+    const acc = inRegionAccum.current;
+    if (points.length < acc.idx) {
+      // buffer was reset (new run)
+      acc.idx = 0;
+      acc.dist = 0;
+    }
+    for (let i = Math.max(1, acc.idx); i < points.length; i++) {
+      const b = points[i];
+      let inside = false;
+      for (const r of regions) {
+        if (b.lng < r.bb.minX || b.lng > r.bb.maxX || b.lat < r.bb.minY || b.lat > r.bb.maxY)
+          continue;
+        if (pointInPolygon(b.lng, b.lat, r.geom)) {
+          inside = true;
+          break;
+        }
+      }
+      if (inside) {
+        const a = points[i - 1];
+        acc.dist += haversine(
+          { latitude: a.lat, longitude: a.lng },
+          { latitude: b.lat, longitude: b.lng },
+        );
+      }
+    }
+    acc.idx = points.length;
+    setInRegionDist(acc.dist);
+  }, [points, regions]);
+  const liveRunPoints = Math.floor(inRegionDist / 10);
 
   // Live presence + "distance to capture" → top-center status chip.
   const today = new Date().toISOString().slice(0, 10);
@@ -163,7 +214,7 @@ export default function Run({ navigation }: any) {
   if (active && currentRegion) {
     const leader = leadersArr.find((l) => l.region_id === currentRegion.id);
     const mine = !!session && leader?.user_id === session.user.id;
-    const myRunPoints = Math.floor(distance / 10);
+    const myRunPoints = liveRunPoints;
     if (leader && !mine) {
       const km = (Math.max(0, leader.points - myRunPoints) * 10) / 1000;
       distanceMsg = `You are ${km.toFixed(1)} km from capturing ${currentRegion.name}`;
@@ -215,6 +266,7 @@ export default function Run({ navigation }: any) {
     visitedRegions.current = new Set();
     setWebPoints([]);
     startedRef.current = Date.now();
+    webRunIdRef.current = genRunId();
     setActive(true);
     watchIdRef.current = navigator.geolocation.watchPosition(
       (pos) => {
@@ -277,28 +329,11 @@ export default function Run({ navigation }: any) {
         setToastVisible(true);
         return;
       }
-      setBusy(true);
-      const upload = await uploadRun({
-        userId: session.user.id,
+      await finishUpload({
+        runId: webRunIdRef.current ?? genRunId(),
         startedAt: startedRef.current ?? pts[0].ts,
         endedAt: Date.now(),
         points: pts,
-      });
-      setBusy(false);
-      if ('error' in upload) {
-        setToastMsg('Upload failed: ' + upload.error);
-        setToastVisible(true);
-        return;
-      }
-      const claimed = await claimedRegionNames(session.user.id);
-      navigation?.navigate?.('RunSummary', {
-        distanceM: upload.distanceM,
-        durationMs: Date.now() - (startedRef.current ?? pts[0].ts),
-        points: Math.floor(upload.distanceM / 10),
-        pointCount: pts.length,
-        coords: pts.map((p) => [p.lng, p.lat] as [number, number]),
-        userId: session.user.id,
-        claimedRegions: claimed,
       });
       return;
     }
@@ -314,29 +349,55 @@ export default function Run({ navigation }: any) {
       setToastVisible(true);
       return;
     }
-    const upload = await uploadRun({
-      userId: session.user.id,
+    setBusy(false);
+    await finishUpload({
+      runId: r.runId,
       startedAt: r.startedAt,
       endedAt: r.endedAt,
       points: r.points,
     });
-    setBusy(false);
-    await clearActiveRun();
+  }
+
+  // Upload a finished run. On failure the run (and, on native, the crash
+  // buffer) is kept so "Retry upload" can resend it — the client-generated
+  // runId + server-side guards make resending safe, never double-counted.
+  async function finishUpload(run: PendingRun) {
+    if (!session) return;
+    setBusy(true);
+    const upload = await uploadRun({
+      runId: run.runId,
+      userId: session.user.id,
+      startedAt: run.startedAt,
+      endedAt: run.endedAt,
+      points: run.points,
+    });
     if ('error' in upload) {
-      setToastMsg('Upload failed: ' + upload.error);
+      setBusy(false);
+      setPendingRun(run);
+      setToastMsg('Upload failed — your run is safe on this device. Retry when you have signal.');
       setToastVisible(true);
       return;
     }
+    if (!IS_WEB) await clearActiveRun();
+    setPendingRun(null);
     const claimed = await claimedRegionNames(session.user.id);
+    setBusy(false);
     navigation?.navigate?.('RunSummary', {
       distanceM: upload.distanceM,
-      durationMs: r.endedAt - r.startedAt,
-      points: Math.floor(upload.distanceM / 10),
-      pointCount: r.points.length,
-      coords: r.points.map((p) => [p.lng, p.lat] as [number, number]),
+      durationMs: run.endedAt - run.startedAt,
+      points: upload.creditedPoints,
+      pointCount: run.points.length,
+      coords: run.points.map((p) => [p.lng, p.lat] as [number, number]),
       userId: session.user.id,
       claimedRegions: claimed,
     });
+  }
+
+  async function discardPendingRun() {
+    if (!IS_WEB) await clearActiveRun();
+    setPendingRun(null);
+    setToastMsg('Run discarded.');
+    setToastVisible(true);
   }
 
   // After process_run, find which entered regions you now lead today —
@@ -390,14 +451,11 @@ export default function Run({ navigation }: any) {
           <View style={[styles.divider, { backgroundColor: palette.line }]} />
           <HudStat label="Time" value={fmtTime(elapsedMs)} />
           <View style={[styles.divider, { backgroundColor: palette.line }]} />
-          <HudStat label="Points" value={`${Math.floor(distance / 10)}`} />
+          <HudStat label="Points" value={`${liveRunPoints}`} />
         </View>
 
         {active && (
-          <CoinRow
-            points={Math.floor(distance / 10)}
-            style={{ alignSelf: 'center', marginBottom: 8 }}
-          />
+          <CoinRow points={liveRunPoints} style={{ alignSelf: 'center', marginBottom: 8 }} />
         )}
 
         {!preview && (
@@ -431,11 +489,24 @@ export default function Run({ navigation }: any) {
         )}
 
         <PrimaryButton
-          label={active ? 'Stop Run' : startLabel}
-          onPress={active ? onStop : onStart}
+          label={pendingRun ? 'Retry upload' : active ? 'Stop Run' : startLabel}
+          onPress={pendingRun ? () => finishUpload(pendingRun) : active ? onStop : onStart}
           loading={busy}
-          danger={active}
+          danger={active && !pendingRun}
         />
+        {pendingRun && !busy && (
+          <Pressable
+            onPress={discardPendingRun}
+            style={{ alignSelf: 'center', marginTop: 10, padding: 4 }}
+            accessibilityRole="button"
+            accessibilityLabel="Discard unsent run"
+            hitSlop={8}
+          >
+            <Text style={{ color: palette.muted, fontFamily: 'Inter', fontSize: 12 }}>
+              Discard this run
+            </Text>
+          </Pressable>
+        )}
       </View>
     </View>
   );
