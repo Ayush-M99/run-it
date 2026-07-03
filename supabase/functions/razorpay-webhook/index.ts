@@ -44,15 +44,35 @@ Deno.serve(async (req: Request) => {
       );
       const { data: pay } = await admin
         .from('payments')
-        .update({ status: 'captured', payment_id: paymentId, signature: sig })
+        .select('id,registration_id,amount_inr,status')
         .eq('order_id', orderId)
-        .select('registration_id')
         .single();
-      if (pay?.registration_id) {
+      // Unknown order, or a row that isn't awaiting capture (already captured =
+      // idempotent replay; failed/refunded must not be resurrected): ack and stop.
+      if (!pay || pay.status !== 'created') return new Response('ok', { status: 200 });
+
+      // The captured amount must match what our order was created for (paise).
+      if (typeof payment?.amount !== 'number' || payment.amount !== pay.amount_inr * 100) {
+        await admin.from('payments').update({ status: 'failed' }).eq('id', pay.id);
+        console.error(
+          `[razorpay-webhook] amount mismatch on order ${orderId}: got ${payment?.amount}, expected ${pay.amount_inr * 100}`,
+        );
+        return new Response('ok', { status: 200 });
+      }
+
+      const { data: captured } = await admin
+        .from('payments')
+        .update({ status: 'captured', payment_id: paymentId, signature: sig })
+        .eq('id', pay.id)
+        .eq('status', 'created') // guard the transition against concurrent deliveries
+        .select('registration_id')
+        .maybeSingle();
+      if (captured?.registration_id) {
         await admin
           .from('registrations')
           .update({ status: 'confirmed' })
-          .eq('id', pay.registration_id);
+          .eq('id', captured.registration_id)
+          .eq('status', 'pending');
       }
     }
   }

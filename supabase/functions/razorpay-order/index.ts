@@ -35,10 +35,27 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(url, service);
   const { data: reg } = await admin
     .from('registrations')
-    .select('id,user_id,amount_inr')
+    .select('id,user_id,marathon_id,ticket_type,status')
     .eq('id', registrationId)
     .single();
   if (!reg || reg.user_id !== userId) return json({ error: 'registration not found' }, 404);
+  if (reg.status !== 'pending') return json({ error: 'registration is not awaiting payment' }, 409);
+
+  // The amount comes from the marathon's published ticket tier — never from the
+  // registration row (client-writable at insert) or the request body.
+  const { data: marathon } = await admin
+    .from('marathons')
+    .select('distances,status')
+    .eq('id', reg.marathon_id)
+    .single();
+  if (!marathon || marathon.status !== 'published')
+    return json({ error: 'marathon not open for registration' }, 409);
+  const tier = ((marathon.distances ?? []) as { label?: string; price_inr?: number }[]).find(
+    (d) => d.label === reg.ticket_type,
+  );
+  const amountInr = tier?.price_inr;
+  if (typeof amountInr !== 'number' || !Number.isInteger(amountInr) || amountInr <= 0)
+    return json({ error: 'ticket tier has no payable price' }, 409);
 
   // Create the Razorpay order (amount in paise).
   const orderRes = await fetch('https://api.razorpay.com/v1/orders', {
@@ -48,7 +65,7 @@ Deno.serve(async (req: Request) => {
       Authorization: 'Basic ' + btoa(`${keyId}:${keySecret}`),
     },
     body: JSON.stringify({
-      amount: reg.amount_inr * 100,
+      amount: amountInr * 100,
       currency: 'INR',
       receipt: reg.id,
       notes: { registration_id: reg.id },
@@ -62,12 +79,12 @@ Deno.serve(async (req: Request) => {
       registration_id: reg.id,
       provider: 'razorpay',
       order_id: order.id,
-      amount_inr: reg.amount_inr,
+      amount_inr: amountInr,
       currency: 'INR',
       status: 'created',
     },
     { onConflict: 'registration_id' },
   );
 
-  return json({ orderId: order.id, amountInr: reg.amount_inr, keyId });
+  return json({ orderId: order.id, amountInr, keyId });
 });

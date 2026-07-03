@@ -8,12 +8,27 @@
 // Required secrets (Dashboard → Edge Functions → Secrets, or `supabase secrets set ...`):
 //   SUPABASE_URL              (auto-populated)
 //   SUPABASE_SERVICE_ROLE_KEY (auto-populated)
+//   CRON_SECRET               (optional — set it when scheduling via an external
+//                              cron like cron-job.org with verify_jwt disabled;
+//                              the caller must then send `x-cron-secret`.)
 
 // @ts-expect-error — Deno globals; this file runs in Supabase Edge Runtime, not the Expo bundle.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+
 // @ts-expect-error — Deno.serve is the Edge Runtime entry point.
-Deno.serve(async () => {
+Deno.serve(async (req: Request) => {
+  // @ts-expect-error
+  const cronSecret = Deno.env.get('CRON_SECRET');
+  if (cronSecret && !timingSafeEqual(req.headers.get('x-cron-secret') ?? '', cronSecret)) {
+    return new Response('forbidden', { status: 403 });
+  }
   // @ts-expect-error
   const url = Deno.env.get('SUPABASE_URL')!;
   // @ts-expect-error
