@@ -195,8 +195,9 @@ as $$
          round(st_y(geom)::numeric, 3)::float as lat,
          count(*)::int as weight
   from run_points
-  where st_x(geom) between p_min_lng and p_max_lng
-    and st_y(geom) between p_min_lat and p_max_lat
+  -- && against an envelope uses the GIST index; st_x/st_y comparisons forced a
+  -- sequential scan over every run point ever recorded.
+  where geom && st_makeenvelope(p_min_lng, p_min_lat, p_max_lng, p_max_lat, 4326)
   group by 1, 2;
 $$;
 grant execute on function public.run_heatmap(float, float, float, float) to anon, authenticated;
