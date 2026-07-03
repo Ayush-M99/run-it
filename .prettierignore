@@ -8,6 +8,9 @@ package-lock.json
 supabase/.branches/
 supabase/.temp/
 screenshots/
+# Session/portfolio notes at the repo root, not app code — keep out of the format gate.
+FABLE_PROMPT.md
+RESUME.md
 # Generated design-system preview cards (synced to Claude Design); the strict
 # first-line @dsCard marker must not be reflowed by Prettier.
 design/claude-design/
