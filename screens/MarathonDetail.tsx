@@ -5,7 +5,7 @@ import { isPreview } from '../lib/preview';
 import { useTheme } from '../lib/ui';
 import { Text, Box, Row, DataState, PrimaryButton, Badge, CloseButton } from '../lib/ui/components';
 import { useMarathon } from '../lib/hooks/queries';
-import { createRegistration, createRazorpayOrder } from '../lib/api';
+import { createRegistration, confirmFreeRsvp, createRazorpayOrder } from '../lib/api';
 import type { RazorpayOrder } from '../lib/api/payments';
 import { PAYMENTS_ENABLED } from '../lib/config';
 
@@ -73,14 +73,15 @@ export default function MarathonDetail({ route, navigation }: any) {
         setDone(true);
         setMsg('Registered (demo). No real charge in preview.');
       } else if (!PAYMENTS_ENABLED) {
-        // Payments off → free RSVP, confirmed immediately (zero paid deps).
-        await createRegistration({
+        // Payments off → free RSVP: insert pending, confirm via the server-side
+        // RPC (which refuses if the DB says payments are actually live).
+        const regId = await createRegistration({
           marathonId: m.id,
           userId: session.user.id,
           ticketType: selected.label,
           amountInr: selected.price_inr,
-          status: 'confirmed',
         });
+        await confirmFreeRsvp(regId);
         setDone(true);
         setMsg("You're in — free RSVP confirmed.");
       } else {

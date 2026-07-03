@@ -117,15 +117,15 @@ export async function createMarathon(args: {
   return data.id;
 }
 
-// Create a pending registration. PII (if collected) is encrypted server-side by the
-// payment Edge Function; this row carries no plaintext contact info.
+// Create a pending registration. RLS pins amount_inr to the published tier price
+// and forces status='pending' — confirmation only ever happens server-side (the
+// payment webhook, or confirm_free_rsvp below while payments are off). PII (if
+// collected) is encrypted server-side; this row carries no plaintext contact info.
 export async function createRegistration(args: {
   marathonId: string;
   userId: string;
   ticketType: string;
   amountInr: number;
-  // 'pending' → awaiting payment; 'confirmed' → free RSVP (payments disabled).
-  status?: 'pending' | 'confirmed';
 }): Promise<string> {
   const { data, error } = await supabase
     .from('registrations')
@@ -134,10 +134,19 @@ export async function createRegistration(args: {
       user_id: args.userId,
       ticket_type: args.ticketType,
       amount_inr: args.amountInr,
-      status: args.status ?? 'pending',
+      status: 'pending',
     })
     .select('id')
     .single();
   if (error || !data) throw error ?? new Error('registration failed');
   return data.id;
+}
+
+// Free-RSVP confirmation. The RPC refuses if the server says payments are live,
+// so a stale client build can't hand out free confirmed tickets.
+export async function confirmFreeRsvp(registrationId: string): Promise<void> {
+  const { error } = await supabase.rpc('confirm_free_rsvp', {
+    p_registration_id: registrationId,
+  });
+  if (error) throw error;
 }

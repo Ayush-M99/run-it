@@ -4,6 +4,21 @@
 
 create extension if not exists pgcrypto;
 
+-- Server-side source of truth for whether paid checkout is live. The client's
+-- EXPO_PUBLIC_PAYMENTS_ENABLED flag only drives UI; RLS and RPCs must not trust
+-- it. Flip BOTH together when enabling Razorpay (see PUBLISHING.md).
+create table if not exists app_settings (
+  id boolean primary key default true check (id), -- single-row table
+  payments_enabled boolean not null default false
+);
+insert into app_settings (id, payments_enabled)
+  values (true, false)
+  on conflict (id) do nothing;
+alter table app_settings enable row level security;
+drop policy if exists app_settings_read on app_settings;
+create policy app_settings_read on app_settings for select using (true);
+-- No insert/update policy: operators change it via Studio / service role only.
+
 alter table profiles
   add column if not exists role text not null default 'runner';
 alter table profiles
@@ -76,7 +91,11 @@ alter table payments enable row level security;
 drop policy if exists organizers_read_own on organizers;
 create policy organizers_read_own on organizers for select using (auth.uid() = user_id);
 drop policy if exists organizers_insert_own on organizers;
-create policy organizers_insert_own on organizers for insert with check (auth.uid() = user_id);
+-- `not verified` is load-bearing: without it a user self-inserts verified=true
+-- and passes the marathons_insert_verified gate. Verification is flipped by an
+-- operator (service role / Studio) only.
+create policy organizers_insert_own on organizers for insert
+  with check (auth.uid() = user_id and not verified);
 
 -- Marathons are world-readable when published; verified organizers manage their own.
 drop policy if exists marathons_read on marathons;
@@ -88,10 +107,16 @@ create policy marathons_insert_verified on marathons for insert with check (
   and exists (select 1 from organizers o where o.user_id = auth.uid() and o.verified)
 );
 drop policy if exists marathons_update_own on marathons;
-create policy marathons_update_own on marathons for update using (organizer_id = auth.uid());
+create policy marathons_update_own on marathons for update
+  using (organizer_id = auth.uid())
+  with check (organizer_id = auth.uid());
 
 -- Registrations: the runner sees their own; the owning organizer sees regs for their
--- marathons. Anyone signed-in inserts their own.
+-- marathons. Anyone signed-in inserts their own — but only as 'pending', and only
+-- with the amount taken verbatim from the published marathon's ticket tier, so a
+-- crafted insert can neither self-confirm nor set its own price. Status leaves
+-- 'pending' exclusively server-side: the payment webhook (service role) or the
+-- confirm_free_rsvp RPC below.
 drop policy if exists registrations_read on registrations;
 create policy registrations_read on registrations for select using (
   user_id = auth.uid()
@@ -101,9 +126,23 @@ create policy registrations_read on registrations for select using (
   )
 );
 drop policy if exists registrations_insert_own on registrations;
-create policy registrations_insert_own on registrations for insert with check (user_id = auth.uid());
+create policy registrations_insert_own on registrations for insert with check (
+  user_id = auth.uid()
+  and status = 'pending'
+  and exists (
+    select 1
+    from marathons m
+    cross join lateral jsonb_array_elements(m.distances) d
+    where m.id = registrations.marathon_id
+      and m.status = 'published'
+      and d->>'label' = registrations.ticket_type
+      and coalesce((d->>'price_inr')::int, -1) = registrations.amount_inr
+  )
+);
+-- No client update policy: nothing in the app updates registrations directly,
+-- and an unqualified `for update using (user_id = auth.uid())` let users flip
+-- their own row to 'confirmed' without paying.
 drop policy if exists registrations_update_own on registrations;
-create policy registrations_update_own on registrations for update using (user_id = auth.uid());
 
 -- Payments: read your own (via registration). Writes are server-only (Edge Function
 -- with the service role) — no insert/update policy is intentional.
@@ -114,6 +153,34 @@ create policy payments_read on payments for select using (
     where r.id = payments.registration_id and r.user_id = auth.uid()
   )
 );
+
+-- ─── confirm_free_rsvp: free-RSVP confirmation while payments are off ─────────
+-- The only client-reachable path from 'pending' to 'confirmed'. Refuses when
+-- app_settings.payments_enabled is true — once real checkout is live, only the
+-- Razorpay webhook (service role) may confirm.
+create or replace function public.confirm_free_rsvp(p_registration_id uuid)
+returns void
+language plpgsql
+security definer set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'not authenticated';
+  end if;
+  if exists (select 1 from app_settings where payments_enabled) then
+    raise exception 'payments are enabled — registration requires checkout';
+  end if;
+  update registrations
+     set status = 'confirmed'
+   where id = p_registration_id
+     and user_id = auth.uid()
+     and status = 'pending';
+  if not found then
+    raise exception 'registration not found or not pending';
+  end if;
+end;
+$$;
+grant execute on function public.confirm_free_rsvp(uuid) to authenticated;
 
 -- ─── coarse run heatmap (aggregate run_points into a ~110m grid) ───────────────
 create or replace function public.run_heatmap(
