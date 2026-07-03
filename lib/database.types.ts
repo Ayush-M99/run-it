@@ -302,7 +302,8 @@ export interface Database {
         Args: { p_date?: string };
         Returns: { region_id: number; user_id: string; points: number; distance_m: number }[];
       };
-      process_run: { Args: { p_run_id: string }; Returns: undefined };
+      process_run: { Args: { p_run_id: string }; Returns: number };
+      confirm_free_rsvp: { Args: { p_registration_id: string }; Returns: undefined };
       snapshot_daily_winners: { Args: { p_date?: string }; Returns: number };
       insert_region: { Args: { p_name: string; p_geojson: string }; Returns: number };
       run_heatmap: {

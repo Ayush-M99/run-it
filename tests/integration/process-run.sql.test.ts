@@ -144,6 +144,57 @@ describeDb('process_run SQL integration', () => {
     }
   });
 
+  // process_run must be idempotent: a retry (or a user re-invoking the RPC on
+  // their own run) must not add the run's distance to region_scores again.
+  it('processes a run at most once — repeat calls credit zero points', async () => {
+    const client = new Client({ connectionString: dbUrl });
+    await client.connect();
+    try {
+      await resetDatabase(client);
+      const userId = '00000000-0000-4000-8000-0000000000ee';
+      const runId = '00000000-0000-4000-8000-0000000002ee';
+      const date = '2026-04-25';
+      await insertUser(client, userId, 'e@example.com');
+      await client.query(`
+        insert into regions (id, name, geom)
+        values (1, 'Once', st_geomfromtext('POLYGON((0 0, 0.001 0, 0.001 0.001, 0 0.001, 0 0))', 4326))
+      `);
+      await client.query(
+        `insert into runs (id, user_id, started_at, ended_at, distance_m) values ($1, $2, $3, $4, 100)`,
+        [runId, userId, `${date}T10:00:00Z`, `${date}T10:05:00Z`],
+      );
+      await client.query(
+        `insert into run_points (run_id, ts, geom) values
+           ($1, $2, st_setsrid(st_makepoint(0.0001, 0.0005), 4326)),
+           ($1, $3, st_setsrid(st_makepoint(0.0009, 0.0005), 4326))`,
+        [runId, `${date}T10:00:00Z`, `${date}T10:02:00Z`],
+      );
+
+      const first = await client.query<{ credited: number }>(
+        'select public.process_run($1::uuid) as credited',
+        [runId],
+      );
+      const afterFirst = await client.query<{ points: number }>(
+        'select points from region_scores where region_id = 1 and user_id = $1',
+        [userId],
+      );
+      const second = await client.query<{ credited: number }>(
+        'select public.process_run($1::uuid) as credited',
+        [runId],
+      );
+      const afterSecond = await client.query<{ points: number }>(
+        'select points from region_scores where region_id = 1 and user_id = $1',
+        [userId],
+      );
+
+      expect(Number(first.rows[0]?.credited)).toBeGreaterThan(0);
+      expect(Number(second.rows[0]?.credited)).toBe(0);
+      expect(afterSecond.rows[0]?.points).toBe(afterFirst.rows[0]?.points);
+    } finally {
+      await client.end();
+    }
+  });
+
   // snapshot_daily_winners is idempotent on (region_id, date): re-running it
   // upserts rather than duplicating, and the winner is unchanged.
   it('snapshots winners idempotently', async () => {
